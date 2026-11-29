@@ -19,7 +19,7 @@ function Mark({ text, q }: { text: string; q: string }) {
  * Searchable client box: type a few letters (any spelling of أ/ا, ة/ه, ى/ي), pick with mouse,
  * finger or ↑ ↓ Enter. Unknown names stay as typed and become a new client on save.
  */
-export function ClientPicker({ value, onChange, clients, disabled, placeholder, ariaLabel, big, sub, newText, className, keyOf }: {
+export function ClientPicker({ value, onChange, clients, disabled, placeholder, ariaLabel, big, sub, newText, className, keyOf, segmented }: {
   value: string; onChange: (name: string) => void; clients: PickClient[]; disabled?: boolean;
   placeholder?: string; ariaLabel?: string; big?: boolean;
   /** extra line under each name (default: the phone) */
@@ -29,12 +29,22 @@ export function ClientPicker({ value, onChange, clients, disabled, placeholder, 
   className?: string;
   /** how a typed text is matched (default: Arabic spelling normalisation) */
   keyOf?: (s: string) => string;
+  /** «2 كرطونة + 1 مو…»: search and replace only the item being typed after the last «+» */
+  segmented?: boolean;
 }) {
+  const seg = useMemo(() => {
+    if (!segmented) return null;
+    const at = value.lastIndexOf("+");
+    const head = at >= 0 ? value.slice(0, at).trimEnd() + " + " : "";
+    const m = value.slice(at + 1).trimStart().match(/^(\d+(?:[.,]\d+)?\s+)?([\s\S]*)$/)!;
+    return { head, count: m[1] ?? "", text: m[2] };
+  }, [segmented, value]);
+  const typed = seg ? seg.text : value;
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const [pos, setPos] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
   const inp = useRef<HTMLInputElement>(null);
-  const q = keyOf ? keyOf(value) : norm(value).toLowerCase();
+  const q = keyOf ? keyOf(typed) : norm(typed).toLowerCase();
 
   const list = useMemo(() => {
     if (q.length < 1) return [];
@@ -65,7 +75,7 @@ export function ClientPicker({ value, onChange, clients, disabled, placeholder, 
   }, [open]);
   useEffect(() => setHi(0), [q]);
 
-  const pick = (c: PickClient) => { onChange(c.name); setOpen(false); };
+  const pick = (c: PickClient) => { onChange(seg ? seg.head + seg.count + c.name : c.name); setOpen(false); };
   const show = open && !disabled && q.length > 0 && (list.length > 0 || (!exact && newText !== null));
 
   return (

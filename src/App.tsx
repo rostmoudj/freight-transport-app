@@ -20,12 +20,14 @@ const ImportPage = lazy(() => import("./pages/Import"));
 const Issues = lazy(() => import("./pages/Issues"));
 const Track = lazy(() => import("./pages/Track"));
 const Prices = lazy(() => import("./pages/Prices"));
+const Scan = lazy(() => import("./pages/Scan"));
 import WhatsNew, { APP_VERSION } from "./pages/WhatsNew";
 
 type Item = { to: string; label: string; ico: IconName; color: string; perm?: string | string[]; admin?: boolean };
 const NAV: Item[] = [
   { to: "/", label: "الرئيسية", ico: "home", color: "#3b82f6" },
   { to: "/manifests", label: "الرحلات", ico: "truck", color: "#e9a21a", perm: "manifests.view" },
+  { to: "/scan", label: "مسح الطرود", ico: "qr", color: "#0f766e", perm: ["parcels.scan", "manifests.edit"] },
   { to: "/prices", label: "قائمة الأسعار", ico: "coins", color: "#7c3aed", perm: ["manifests.view", "manifests.edit"] },
   { to: "/clients", label: "الزبائن", ico: "users", color: "#8b5cf6", perm: "clients.view" },
   { to: "/debts", label: "الديون", ico: "clock", color: "#e5484d", perm: "debts.view" },
@@ -39,7 +41,7 @@ const ADMIN: Item[] = [
   { to: "/import", label: "استيراد البيانات", ico: "upload", color: "#06b6d4", admin: true },
   { to: "/settings", label: "الإعدادات", ico: "sliders", color: "#64748b", perm: ["settings.edit", "employees.edit"] },
 ];
-const BOTTOM = ["/", "/manifests", "/clients", "/cash", "/trips"];
+const BOTTOM = ["/", "/manifests", "/scan", "/clients", "/cash", "/trips"];
 
 /** on phones, tables turn into cards: copy each column title into its cells */
 function useCardLabels(ref: React.RefObject<HTMLElement>, key: string) {
@@ -172,6 +174,7 @@ export default function App() {
             <Route path="/import" element={<ImportPage />} />
             <Route path="/issues" element={<Issues />} />
             <Route path="/prices" element={<Prices />} />
+            <Route path="/scan" element={<Scan />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>)}
           </Suspense>

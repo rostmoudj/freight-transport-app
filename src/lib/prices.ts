@@ -28,6 +28,24 @@ export class PriceBook {
     const g = this.general.get(k);
     return g ? { unit: Number(g.unit_price), from: "general" } : null;
   }
+  /**
+   * amount for a whole line: «كليماتيزور 12» × the count, or several items
+   * «2 كرطونة + 1 موطو» (a leading number is the count of that item; the count column can also be «4+9»)
+   */
+  suggest(details: string, qtyText: string, clientId: string | null): { amount: number; from: "client" | "general" } | null {
+    const segs = splitItems(details);
+    if (!segs.length) return null;
+    const counts = (qtyText ?? "").split("+").map((x) => countOf(x));
+    let sum = 0, allClient = true;
+    for (const [k, sg] of segs.entries()) {
+      const f = this.find(sg.name, clientId);
+      if (!f) return null;
+      const n = sg.count ?? (segs.length === 1 ? counts.reduce<number>((a, b) => a + (b ?? 0), 0) || 1 : counts.length === segs.length ? counts[k] ?? 1 : 1);
+      sum += f.unit * n;
+      if (f.from !== "client") allClient = false;
+    }
+    return { amount: Math.round(sum * 100) / 100, from: allClient ? "client" : "general" };
+  }
   /** what the app just saved becomes the price for next time */
   learn(details: string, clientId: string | null, unit: number) {
     const k = itemKey(details);
@@ -40,4 +58,13 @@ export class PriceBook {
   items() {
     return [...this.general.values()].sort((a, b) => b.uses - a.uses);
   }
+}
+
+const countOf = (t: string) => { const m = (t ?? "").replace(",", ".").match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
+/** «2 كرطونة + 1 موطو» → [{count 2, كرطونة}, {count 1, موطو}] ; the number after a name («كليماتيزور 12») belongs to the name */
+export function splitItems(details: string): { count: number | null; name: string }[] {
+  return (details ?? "").split("+").map((x) => x.trim()).filter(Boolean).map((x) => {
+    const m = x.match(/^(\d+(?:[.,]\d+)?)\s+(.+)$/);
+    return m ? { count: Number(m[1].replace(",", ".")), name: m[2] } : { count: null, name: x };
+  });
 }
