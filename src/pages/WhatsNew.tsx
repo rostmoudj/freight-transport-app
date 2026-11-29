@@ -1,9 +1,16 @@
 import { useState } from "react";
 import { Modal } from "../lib/ui";
 
-export const APP_VERSION = "2.0.1";
+export const APP_VERSION = "2.0.2";
 
 const NOTES: { v: string; date: string; items: string[] }[] = [
+  {
+    v: "2.0.2",
+    date: "29/11/2026",
+    items: [
+      "في جميع جداول البرنامج أصبح رأس كل عمود فوق محتواه تمامًا: المبالغ والأعداد إلى اليسار، والنصوص والتواريخ والهواتف إلى اليمين.",
+    ],
+  },
   {
     v: "2.0.1",
     date: "29/11/2026",

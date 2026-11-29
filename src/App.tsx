@@ -44,6 +44,20 @@ function useCardLabels(ref: React.RefObject<HTMLElement>, key: string) {
     const el = ref.current;
     if (!el) return;
     const apply = () => {
+      // every column header takes the alignment of its own cells (numbers left, text right, centred chips centred)
+      el.querySelectorAll<HTMLTableElement>("table").forEach((t) => {
+        const ths = Array.from(t.querySelectorAll<HTMLTableCellElement>("thead tr:last-child th"));
+        if (!ths.length) return;
+        const row = Array.from(t.querySelectorAll<HTMLTableRowElement>("tbody tr"))
+          .find((tr) => tr.children.length === ths.length && Array.from(tr.children).every((c) => (c as HTMLTableCellElement).colSpan === 1));
+        if (!row) return;
+        ths.forEach((th, i) => {
+          const td = row.children[i] as HTMLElement;
+          const isNum = td.classList.contains("num"), isC = td.classList.contains("c");
+          if (th.classList.contains("num") !== isNum) th.classList.toggle("num", isNum);
+          if (th.classList.contains("c") !== isC) th.classList.toggle("c", isC);
+        });
+      });
       el.querySelectorAll<HTMLTableElement>(".table-wrap:not(.keep) table").forEach((t) => {
         const heads = Array.from(t.querySelectorAll("thead th")).map((th) => th.textContent?.trim() ?? "");
         t.querySelectorAll("tbody tr, tfoot tr").forEach((tr) => {
@@ -70,7 +84,7 @@ export default function App() {
   const loc = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => setOpen(false), [loc.pathname]);
-  useCardLabels(mainRef, loc.pathname + (profile?.role ?? ""));
+  useCardLabels(mainRef, loc.pathname + (profile?.role ?? "") + (loading ? ":l" : ":r") + (loadError ? ":e" : ""));
 
   if (loading) return <div style={{ padding: 40 }}><Loading /></div>;
   if (!session) return <Login />;
