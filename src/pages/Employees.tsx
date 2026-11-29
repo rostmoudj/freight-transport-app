@@ -18,9 +18,9 @@ export default function Employees() {
   return (
     <Page title="العمال" actions={can("employees.edit") && <button className="btn" onClick={() => setForm({})}><Icon name="plus" size="sm" /> عامل</button>}>
       <div className="grid c3" style={{ marginBottom: 14 }}>
-        <Stat label="عدد العمال النشطين" value={rows.filter((e: any) => e.is_active).length} />
-        <Stat label="مجموع المستحق لهم" value={money(owed)} tone="warn" />
-        <Stat label="عدد السائقين" value={rows.filter((e: any) => e.job === "driver").length} />
+        <Stat icon="worker" tone="info" label="عدد العمال النشطين" value={rows.filter((e: any) => e.is_active).length} />
+        <Stat label="مجموع المستحق لهم" value={money(owed)} tone="warn" icon="banknote" />
+        <Stat icon="truck" tone="violet" label="عدد السائقين" value={rows.filter((e: any) => e.job === "driver").length} />
       </div>
       <ErrorBox msg={error} />
       {loading ? <Loading /> : rows.length === 0 ? <Empty>لا يوجد عمال.</Empty> : (

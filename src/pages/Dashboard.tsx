@@ -1,7 +1,7 @@
 import { Icon } from "../lib/icons";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { dmy, money, monthRange, route, thisMonth } from "../lib/fmt";
+import { DEPOTS, dmy, money, monthRange, thisMonth } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Card, ErrorBox, Loading, Page, Stat, useAsync } from "../lib/ui";
 
@@ -64,9 +64,9 @@ export default function Dashboard() {
         </div>
       )}
       <div className="grid c3" style={{ marginBottom: 14 }}>
-        <Stat label="إيرادات النقل هذا الشهر" value={money(data.monthTotal)} sub={`عدد الرحلات: ${data.monthCount}`} />
-        <Stat label="الديون غير المحصلة" value={money(data.debt)} tone="bad" sub={`عدد الطرود: ${data.debtCount}`} />
-        <Stat label="أكبر رصيد لزبون بالحساب" value={data.topClients[0] ? money(data.topClients[0].balance) : "—"} tone="warn"
+        <Stat icon="truck" tone="warn" label="إيرادات النقل هذا الشهر" value={money(data.monthTotal)} sub={`عدد الرحلات: ${data.monthCount}`} />
+        <Stat icon="clock" label="الديون غير المحصلة" value={money(data.debt)} tone="bad" sub={`عدد الطرود: ${data.debtCount}`} />
+        <Stat icon="users" label="أكبر رصيد لزبون بالحساب" value={data.topClients[0] ? money(data.topClients[0].balance) : "—"} tone="warn"
           sub={data.topClients[0]?.name} />
       </div>
       <div className="grid c2">
@@ -78,7 +78,7 @@ export default function Dashboard() {
                 {data.recent.map((m: any) => (
                   <tr key={m.id} className="click" onClick={() => nav(`/manifests/${m.id}`)}>
                     <td><b className="ltr">{m.number}</b></td><td className="ltr">{dmy(m.manifest_date)}</td>
-                    <td>{route(m.from_depot, m.to_depot)}</td><td className="num">{money(m.total)}</td>
+                    <td>من {DEPOTS[m.from_depot]} إلى {DEPOTS[m.to_depot]}</td><td className="num">{money(m.total)}</td>
                     <td>{m.not_delivered > 0 ? <Badge tone="warn">{m.not_delivered}</Badge> : <Badge tone="ok">✓</Badge>}</td>
                   </tr>
                 ))}

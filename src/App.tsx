@@ -3,7 +3,7 @@ import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { useAuth } from "./lib/auth";
 import { ROLES } from "./lib/fmt";
 import { Icon, type IconName } from "./lib/icons";
-import { Loading } from "./lib/ui";
+import { Loading, SectionCtx } from "./lib/ui";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 const Manifests = lazy(() => import("./pages/Manifests"));
@@ -20,21 +20,21 @@ const ImportPage = lazy(() => import("./pages/Import"));
 const Issues = lazy(() => import("./pages/Issues"));
 import WhatsNew, { APP_VERSION } from "./pages/WhatsNew";
 
-type Item = { to: string; label: string; ico: IconName; perm?: string | string[]; admin?: boolean };
+type Item = { to: string; label: string; ico: IconName; color: string; perm?: string | string[]; admin?: boolean };
 const NAV: Item[] = [
-  { to: "/", label: "الرئيسية", ico: "home" },
-  { to: "/manifests", label: "الرحلات", ico: "truck", perm: "manifests.view" },
-  { to: "/clients", label: "الزبائن", ico: "users", perm: "clients.view" },
-  { to: "/debts", label: "الديون", ico: "clock", perm: "debts.view" },
-  { to: "/cash", label: "الصناديق", ico: "wallet", perm: "cash.view" },
-  { to: "/transfers", label: "الحوالات", ico: "swap", perm: "transfers.view" },
-  { to: "/trips", label: "حسابات السائقين", ico: "list", perm: ["trips.view_all", "trips.own"] },
-  { to: "/employees", label: "العمال", ico: "worker", perm: "employees.view" },
+  { to: "/", label: "الرئيسية", ico: "home", color: "#3b82f6" },
+  { to: "/manifests", label: "الرحلات", ico: "truck", color: "#e9a21a", perm: "manifests.view" },
+  { to: "/clients", label: "الزبائن", ico: "users", color: "#8b5cf6", perm: "clients.view" },
+  { to: "/debts", label: "الديون", ico: "clock", color: "#e5484d", perm: "debts.view" },
+  { to: "/cash", label: "الصناديق", ico: "wallet", color: "#22a06b", perm: "cash.view" },
+  { to: "/transfers", label: "الحوالات", ico: "swap", color: "#0ea5a4", perm: "transfers.view" },
+  { to: "/trips", label: "حسابات السائقين", ico: "list", color: "#f97316", perm: ["trips.view_all", "trips.own"] },
+  { to: "/employees", label: "العمال", ico: "worker", color: "#ec4899", perm: "employees.view" },
 ];
 const ADMIN: Item[] = [
-  { to: "/issues", label: "ملاحظات الاستيراد", ico: "alert", perm: "issues.view" },
-  { to: "/import", label: "استيراد البيانات", ico: "upload", admin: true },
-  { to: "/settings", label: "الإعدادات", ico: "sliders", perm: ["settings.edit", "employees.edit"] },
+  { to: "/issues", label: "ملاحظات الاستيراد", ico: "alert", color: "#eab308", perm: "issues.view" },
+  { to: "/import", label: "استيراد البيانات", ico: "upload", color: "#06b6d4", admin: true },
+  { to: "/settings", label: "الإعدادات", ico: "sliders", color: "#64748b", perm: ["settings.edit", "employees.edit"] },
 ];
 const BOTTOM = ["/", "/manifests", "/clients", "/cash", "/trips"];
 
@@ -120,11 +120,11 @@ export default function App() {
         </div>
         <nav className="nav">
           {nav.map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.to === "/"} title={i.label}><Icon name={i.ico} /><span>{i.label}</span></NavLink>
+            <NavLink key={i.to} to={i.to} end={i.to === "/"} title={i.label} style={{ ["--c" as string]: i.color }}><span className="nav-ico"><Icon name={i.ico} /></span><span>{i.label}</span></NavLink>
           ))}
           {admin.length > 0 && <div className="grp">الإدارة</div>}
           {admin.map((i) => (
-            <NavLink key={i.to} to={i.to} title={i.label}><Icon name={i.ico} /><span>{i.label}</span></NavLink>
+            <NavLink key={i.to} to={i.to} title={i.label} style={{ ["--c" as string]: i.color }}><span className="nav-ico"><Icon name={i.ico} /></span><span>{i.label}</span></NavLink>
           ))}
         </nav>
         <div className="me">
@@ -149,6 +149,7 @@ export default function App() {
         </div>
         <main ref={mainRef}>
           <WhatsNew />
+          <SectionCtx.Provider value={current ? { ico: current.ico, color: current.color } : null}>
           <Suspense fallback={<Loading />}>
           {current && !can(current) ? <div className="alert bad">ليست لديك صلاحية لفتح هذه الصفحة.</div> : (
           <Routes>
@@ -168,10 +169,11 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>)}
           </Suspense>
+          </SectionCtx.Provider>
         </main>
         <nav className="bottom-nav">
           {nav.filter((i) => BOTTOM.includes(i.to)).map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.to === "/"}><Icon name={i.ico} size="lg" />{i.label}</NavLink>
+            <NavLink key={i.to} to={i.to} end={i.to === "/"} style={{ ["--c" as string]: i.color }}><Icon name={i.ico} size="lg" />{i.label}</NavLink>
           ))}
         </nav>
       </div>

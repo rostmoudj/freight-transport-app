@@ -26,10 +26,10 @@ export default function Trips() {
   return (
     <Page title={!all ? "رحلاتي" : "حسابات السائقين"} actions={can("trips.create") && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> رحلة</button>}>
       <div className="grid c4" style={{ marginBottom: 14 }}>
-        <Stat label="الكيلومترات" value={<span className="ltr">{int(sum("km"))}</span>} />
-        <Stat label="مستحق المسافة" value={money(sum("km_amount"))} />
-        <Stat label="مصاريف الطريق" value={money(sum("expenses"))} tone="warn" />
-        <Stat label="الصافي للسائقين" value={money(sum("net_due"))} tone="ok" />
+        <Stat icon="pin" tone="info" label="الكيلومترات" value={<span className="ltr">{int(sum("km"))}</span>} />
+        <Stat label="مستحق المسافة" value={money(sum("km_amount"))} icon="truck" tone="violet" />
+        <Stat label="مصاريف الطريق" value={money(sum("expenses"))} tone="warn" icon="coins" />
+        <Stat label="الصافي للسائقين" value={money(sum("net_due"))} tone="ok" icon="banknote" />
       </div>
       {all && (
         <div className="toolbar">

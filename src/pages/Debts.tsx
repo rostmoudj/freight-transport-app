@@ -2,7 +2,7 @@ import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { PAY_MODES, dmy, money, norm, num, phone, route, today } from "../lib/fmt";
+import { DEPOTS, PAY_MODES, dmy, money, norm, num, phone, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
@@ -42,9 +42,9 @@ export default function Debts() {
   return (
     <Page title="الديون" actions={<button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /> طباعة</button>}>
       <div className="grid c3" style={{ marginBottom: 14 }}>
-        <Stat label="طرود آجلة الدفع (ديون)" value={money(unpaid)} tone="bad" />
-        <Stat label="تُدفع عند الوصول — لم تُحصَّل" value={money(dest)} tone="warn" />
-        <Stat label="المجموع" value={money(unpaid + dest)} />
+        <Stat label="طرود آجلة الدفع (ديون)" value={money(unpaid)} tone="bad" icon="clock" />
+        <Stat label="تُدفع عند الوصول — لم تُحصَّل" value={money(dest)} tone="warn" icon="truck" />
+        <Stat label="المجموع" value={money(unpaid + dest)} icon="banknote" />
       </div>
       <div className="toolbar">
         <div className="seg">
@@ -58,7 +58,7 @@ export default function Debts() {
         <input placeholder="بحث بالاسم أو رقم الرحلة…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد ديون.</Empty> : view === "clients" ? (
+      {loading ? <Loading /> : rows.length === 0 ? <Empty icon="check">لا توجد ديون.</Empty> : view === "clients" ? (
         <div className="table-wrap"><table>
           <thead><tr><th>الزبون</th><th>الهاتف</th><th className="num">عدد الطرود</th><th>الرحلات</th><th>أقدم دين</th><th className="num">مجموع الدين</th>{canCollect && <th className="no-print" />}</tr></thead>
           <tbody>{groups.slice(0, limit).map((g: any) => (
@@ -84,7 +84,7 @@ export default function Debts() {
               {rows.slice(0, limit).map((r: any) => (
                 <tr key={r.id} className={overdue(r.manifest_date) ? "late" : ""}>
                   <td className="ltr click" onClick={() => nav(`/manifests/${r.manifest_id ?? ""}`)}>{r.number}/{r.line_no}</td>
-                  <td className="ltr">{dmy(r.manifest_date)}</td><td>{route(r.from_depot, r.to_depot)}</td>
+                  <td className="ltr">{dmy(r.manifest_date)}</td><td>من {DEPOTS[r.from_depot]} إلى {DEPOTS[r.to_depot]}</td>
                   <td><b>{r.client_name}</b>{r.pay_note && <div className="small muted">{r.pay_note}</div>}</td>
                   <td>{r.qty_text}</td><td>{r.details}</td>
                   <td><Badge tone={PAY_MODES[r.pay_mode]?.tone}>{PAY_MODES[r.pay_mode]?.label}</Badge></td>

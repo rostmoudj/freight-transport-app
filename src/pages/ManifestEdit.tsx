@@ -8,12 +8,13 @@ import { Card, Empty, ErrorBox, Field, Loading, Page, Stat, toast, useAsync } fr
 import { TripDetail, TripForm } from "./Trips";
 
 type Line = {
-  id?: string; line_no: number; client_id: string | null; client_name: string; phone: string;
+  id?: string; uid: string; line_no: number; client_id: string | null; client_name: string; phone: string;
   qty_text: string; details: string; amount: string; pay_mode: string; paid_amount: string;
   pay_note: string; delivered: boolean;
 };
+let uidSeq = 0;
 const blank = (n: number, mode = "origin"): Line => ({
-  line_no: n, client_id: null, client_name: "", phone: "", qty_text: "", details: "", amount: "",
+  uid: `n${Date.now().toString(36)}${uidSeq++}`, line_no: n, client_id: null, client_name: "", phone: "", qty_text: "", details: "", amount: "",
   pay_mode: mode, paid_amount: "", pay_note: "", delivered: false,
 });
 /** stored fraction (0.25) ↔ percent shown to the user (25) */
@@ -23,33 +24,73 @@ const qtyOf = (t: string) => (t.match(/\d+(\.\d+)?/g) ?? []).reduce((s, x) => s 
 
 export default function ManifestEdit() {
   const { id } = useParams();
-  const isNew = id === "new";
   const nav = useNavigate();
   const { can, profile, settings } = useAuth();
-  const canWrite = isNew ? can("manifests.create") : can("manifests.edit");
+  /** id of a new trip once it has been saved (the page keeps working without reloading) */
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const isNew = id === "new" && !savedId;
+  const tripId = savedId ?? (id === "new" ? null : id!);
+  const tripRef = useRef<string | null>(tripId);
+  if (tripId) tripRef.current = tripId;
+  const canWrite = id === "new" ? can("manifests.create") || can("manifests.edit") : can("manifests.edit");
   const defMode = settings.manifest_default_pay_mode || "origin";
-  const [head, setHead] = useState<any>({
+  const [head, setHeadRaw] = useState<any>({
     number: "", manifest_date: today(), from_depot: profile?.depot_id ?? 1, to_depot: profile?.depot_id === 2 ? 1 : 2,
     vehicle_id: "", driver_id: "", kind: "regular", status: "open", notes: "", carrier_name: "",
     commission_rate: pctOf(settings.manifest_default_commission),
   });
-  const [lines, setLines] = useState<Line[]>([blank(1, defMode)]);
-  const [removed, setRemoved] = useState<string[]>([]);
+  const [lines, setLinesRaw] = useState<Line[]>([blank(1, defMode)]);
+  const [removed, setRemovedRaw] = useState<string[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [drivers, setDrivers] = useState<any[]>([]);
   const [clients, setClients] = useState<{ id: string; name: string; phone: string | null; norm_name: string | null; has_account: boolean }[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "pending" | "saving" | "saved" | "error">("idle");
   /** lines as stored in the database, and which of them carry an app-created account charge */
   const orig = useRef(new Map<string, any>());
   const linked = useRef(new Set<string>());
-  /** id of a new manifest once its header is saved (so a retry updates instead of inserting again) */
-  const createdId = useRef<string | null>(null);
+
+  // ---- live state for the autosave (always the latest values, whatever render we are in)
+  const live = useRef({ head, lines, removed });
+  live.current = { head, lines, removed };
+  const version = useRef(0);          // bumps on every edit
+  const savedVersion = useRef(0);     // version that is in the database
+  const saving = useRef(false);
+  // ---- undo history
+  const history = useRef<{ head: any; lines: Line[]; removed: string[] }[]>([]);
+  const lastPush = useRef(0);
+  const [undoCount, setUndoCount] = useState(0);
+  function remember() {
+    const now = Date.now();
+    if (now - lastPush.current > 800) {     // a burst of typing is one undo step
+      history.current.push({ head: live.current.head, lines: live.current.lines, removed: live.current.removed });
+      if (history.current.length > 100) history.current.shift();
+      setUndoCount(history.current.length);
+    }
+    lastPush.current = now;
+    version.current++;
+    setSaveState("pending");
+  }
+  const setHead = (h: any) => { remember(); setHeadRaw(h); };
+  const setRemoved = (f: (r: string[]) => string[]) => { setRemovedRaw(f); };
+  function undo() {
+    const snap = history.current.pop();
+    setUndoCount(history.current.length);
+    if (!snap) return;
+    // lines already deleted from the database come back as new lines
+    const lines2 = snap.lines.map((l) => (l.id && !orig.current.has(l.id) ? { ...l, id: undefined } : l));
+    setHeadRaw(snap.head); setLinesRaw(lines2);
+    setRemovedRaw(snap.removed.filter((x) => orig.current.has(x)));
+    lastPush.current = 0;
+    version.current++;
+    setSaveState("pending");
+    toast("تم التراجع عن آخر تعديل");
+  }
 
   async function loadManifest(mid: string) {
     const m = must(await sb.from("manifests").select("*").eq("id", mid).single());
-    setHead({ ...m, vehicle_id: m.vehicle_id ?? "", driver_id: m.driver_id ?? "", notes: m.notes ?? "",
+    setHeadRaw({ ...m, vehicle_id: m.vehicle_id ?? "", driver_id: m.driver_id ?? "", notes: m.notes ?? "",
       carrier_name: m.carrier_name ?? "", commission_rate: pctOf(m.commission_rate) });
     const it = await fetchAll(() => sb.from("manifest_items").select("*").eq("manifest_id", mid).order("line_no").order("id"));
     orig.current = new Map(it.map((x: any) => [x.id, x]));
@@ -59,11 +100,11 @@ export default function ManifestEdit() {
       const r = must(await sb.from("client_ledger").select("manifest_item_id").in("manifest_item_id", ids.slice(k, k + 200)));
       r.forEach((x: any) => linked.current.add(x.manifest_item_id));
     }
-    setLines(it.length ? it.map((x: any) => ({
-      ...x, phone: x.phone ?? "", qty_text: x.qty_text ?? "", details: x.details ?? "",
+    setLinesRaw(it.length ? it.map((x: any) => ({
+      ...x, uid: x.id, phone: x.phone ?? "", qty_text: x.qty_text ?? "", details: x.details ?? "",
       amount: String(x.amount ?? ""), paid_amount: String(x.paid_amount ?? ""), pay_note: x.pay_note ?? "",
     })).concat(canWrite ? [blank(it.length + 1, defMode)] : []) : [blank(1, defMode)]);
-    setRemoved([]);
+    setRemovedRaw([]);
   }
 
   useEffect(() => {
@@ -75,8 +116,8 @@ export default function ManifestEdit() {
           fetchAll(() => sb.from("clients").select("id,name,phone,norm_name,has_account").eq("is_active", true).order("id")),
         ]);
         setVehicles(must(v)); setDrivers((must(d) as any[]).filter((e) => e.job === "driver" && e.is_active)); setClients(c as any);
-        if (!isNew) await loadManifest(id!);
-        else setHead((h: any) => ({ ...h, number: "" }));
+        if (id !== "new") await loadManifest(id!);
+        else setHeadRaw((h: any) => ({ ...h, number: "" }));
       } catch (e) { setErr((e as Error).message); }
       setLoading(false);
     })();
@@ -88,10 +129,11 @@ export default function ManifestEdit() {
     if (r.error) throw new Error(r.error.message);
     return r.data?.[0] ? r.data[0].number + 1 : 1;
   }
-  // new manifest: next free number for the chosen direction
+  // new trip: next free number for the chosen direction
   useEffect(() => {
     if (!isNew) return;
-    nextNumber(Number(head.from_depot)).then((n) => setHead((h: any) => ({ ...h, number: n }))).catch(() => {});
+    nextNumber(Number(head.from_depot)).then((n) => setHeadRaw((h: any) => ({ ...h, number: n }))).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isNew, head.from_depot]);
 
   const byNorm = useMemo(() => {
@@ -101,11 +143,10 @@ export default function ManifestEdit() {
   }, [clients]);
   const datalist = useMemo(() => <datalist id="clients">{clients.map((c) => <option key={c.id} value={c.name} />)}</datalist>, [clients]);
 
-  const [dirty, setDirty] = useState(false);
   const [tab, setTab] = useState<"lines" | "driver">("lines");
-  const set = (i: number, patch: Partial<Line>) =>
-    setLines((ls) => {
-      setDirty(true);
+  const set = (i: number, patch: Partial<Line>) => {
+    remember();
+    setLinesRaw((ls) => {
       const prev = ls[i];
       // a line already marked paid at the receiving depot keeps being fully paid when its price changes
       if (patch.amount !== undefined && prev.pay_mode === "destination" && num(prev.paid_amount) > 0 && num(prev.paid_amount) >= num(prev.amount))
@@ -120,8 +161,10 @@ export default function ManifestEdit() {
       if (i === next.length - 1 && (next[i].client_name || next[i].amount)) next.push(blank(next.length + 1, defMode));
       return next;
     });
+  };
 
-  const filled = lines.filter((l) => l.client_name.trim() || num(l.amount));
+  const isFilled = (l: Line) => !!(l.client_name.trim() || num(l.amount));
+  const filled = lines.filter(isFilled);
   const total = filled.reduce((s, l) => s + num(l.amount), 0);
   const rate = rateOf(String(head.commission_rate ?? ""));
   const commission = head.kind === "public" && rate ? Math.round(total * rate * 100) / 100 : null;
@@ -129,9 +172,19 @@ export default function ManifestEdit() {
   const locked = !isNew && lockDays > 0 && !can("manifests.edit_locked") &&
     head.manifest_date < new Date(Date.now() - lockDays * 86400000).toISOString().slice(0, 10);
 
+  /** writes the current state to the database; called automatically a moment after the last edit */
   async function save() {
-    if (busy) return;
-    setBusy(true); setErr(null);
+    if (saving.current) return;
+    const startVersion = version.current;
+    const { head, lines, removed } = live.current;
+    const filled = lines.filter(isFilled);
+    const rate = rateOf(String(head.commission_rate ?? ""));
+    const total = filled.reduce((s, l) => s + num(l.amount), 0);
+    const commission = head.kind === "public" && rate ? Math.round(total * rate * 100) / 100 : null;
+    // a brand-new trip is created only once it has a number and at least one client
+    if (!tripRef.current && (!head.number || !filled.some((l) => l.client_name.trim()))) { setSaveState("pending"); return; }
+    saving.current = true;
+    setSaveState("saving"); setErr(null);
     try {
       if (!head.number) throw new Error("رقم الرحلة مطلوب");
       for (const l of filled) {
@@ -145,44 +198,52 @@ export default function ManifestEdit() {
         vehicle_id: head.vehicle_id || null, driver_id: head.driver_id || null, kind: head.kind, status: head.status,
         notes: head.notes || null, carrier_name: head.carrier_name || null, commission_rate: rate, commission,
       };
-      let mid = isNew ? createdId.current : id!;
+      let mid = tripRef.current;
       if (!mid) {
         let r = await sb.from("manifests").insert({ ...payload, created_by: profile?.user_id }).select("id").single();
         if (r.error && /duplicate key|unique/i.test(r.error.message)) {      // someone took this number meanwhile
           payload.number = await nextNumber(payload.from_depot);
-          setHead((h: any) => ({ ...h, number: payload.number }));
+          setHeadRaw((h: any) => ({ ...h, number: payload.number }));
           toast(`الرقم كان مستعملًا، فأُعطيت الرحلة الرقم ${payload.number}`);
           r = await sb.from("manifests").insert({ ...payload, created_by: profile?.user_id }).select("id").single();
         }
         mid = must(r).id as string;
-        createdId.current = mid;
+        tripRef.current = mid;
+        setSavedId(mid);
+        window.history.replaceState(window.history.state, "", `/manifests/${mid}`);
       } else must(await sb.from("manifests").update(payload).eq("id", mid));
 
-      // create unknown clients
+      // create unknown clients (remembered by line so the page learns their id)
+      const newClient = new Map<string, string>();
       for (const l of filled.filter((x) => !x.client_id && x.client_name.trim())) {
         const key = norm(l.client_name);
         let c = byNorm.get(key);
         if (!c) {
           c = must(await sb.from("clients").insert({ name: l.client_name.trim(), phone: l.phone || null, norm_name: key }).select("id,name,phone,norm_name,has_account").single()) as any;
           byNorm.set(key, c!);
+          setClients((cs) => [...cs, c as any]);
         }
-        l.client_id = c!.id;
+        newClient.set(l.uid, c!.id);
       }
-      if (removed.length) must(await sb.from("manifest_items").delete().in("id", removed));
+      const cid = (l: Line) => l.client_id ?? newClient.get(l.uid) ?? null;
+      if (removed.length) {
+        must(await sb.from("manifest_items").delete().in("id", removed));
+        removed.forEach((x) => { orig.current.delete(x); linked.current.delete(x); });
+      }
 
       const rows = filled.map((l, k) => {
         const o = l.id ? orig.current.get(l.id) : null;
         const row: any = {
-          manifest_id: mid, line_no: k + 1, client_id: l.client_id, client_name: l.client_name.trim() || "—",
+          manifest_id: mid, line_no: k + 1, client_id: cid(l), client_name: l.client_name.trim() || "—",
           phone: l.phone || null, qty_text: l.qty_text || null, qty: qtyOf(l.qty_text), details: l.details || null,
           amount: num(l.amount), pay_mode: l.pay_mode, pay_note: l.pay_note || null, delivered: l.delivered,
-          delivered_at: l.delivered ? ((l as any).delivered_at ?? new Date().toISOString()) : null,
+          delivered_at: l.delivered ? (o?.delivered_at ?? (l as any).delivered_at ?? new Date().toISOString()) : null,
         };
-        // paid_amount is only written when this form changed it — a collection made meanwhile in «الديون» must not be undone
+        // paid_amount is only written when this page changed it — a collection made meanwhile in «الديون» must not be undone
         const paidNew = l.pay_mode === "origin" ? num(l.amount) : num(l.paid_amount);
         if (!o || o.pay_mode !== l.pay_mode || Number(o.paid_amount) !== num(l.paid_amount) || (l.pay_mode === "origin" && Number(o.amount) !== num(l.amount)))
           row.paid_amount = paidNew;
-        return { id: l.id, row, o };
+        return { id: l.id, uid: l.uid, row, o };
       });
       const changed = (x: { row: any; o: any }) => !x.o || Object.keys(x.row).some((k) =>
         k !== "manifest_id" && k !== "qty" && String(x.row[k] ?? "") !== String(x.o[k] ?? "") &&
@@ -193,41 +254,75 @@ export default function ManifestEdit() {
       const moved = existing.filter((x) => x.o && x.o.line_no !== x.row.line_no);
       for (const [k, x] of moved.entries()) must(await sb.from("manifest_items").update({ line_no: 100000 + k }).eq("id", x.id!));
       for (const x of existing) must(await sb.from("manifest_items").update(x.row).eq("id", x.id!));
-      const fresh = rows.filter((x) => !x.id).map((x) => ({ ...x.row, paid_amount: x.row.paid_amount ?? 0 }));
+      const freshRows = rows.filter((x) => !x.id);
+      const fresh = freshRows.map((x) => ({ ...x.row, paid_amount: x.row.paid_amount ?? 0 }));
       let inserted: any[] = [];
-      if (fresh.length) inserted = must(await sb.from("manifest_items").insert(fresh).select("id,line_no"));
+      if (fresh.length) inserted = must(await sb.from("manifest_items").insert(fresh).select("*"));
+      const idOf = new Map<string, string>();
+      inserted.forEach((r: any) => { const f = freshRows.find((x) => x.row.line_no === r.line_no); if (f) idOf.set(f.uid, r.id); });
 
       // «على الحساب» → client ledger. Imported lines keep their imported account entries untouched.
       const ledgerFix: { id: string; r: any }[] = [];
       for (const x of existing) {
         const o = x.o;
         const relevant = o.pay_mode !== x.row.pay_mode || Number(o.amount) !== x.row.amount || o.client_id !== x.row.client_id ||
-          o.line_no !== x.row.line_no || o.details !== x.row.details || o.qty_text !== x.row.qty_text || payload.number !== Number(head.number);
+          o.line_no !== x.row.line_no || o.details !== x.row.details || o.qty_text !== x.row.qty_text;
         if (!relevant) continue;
         const hasLink = linked.current.has(x.id!);
         if (!hasLink && o.pay_mode === "account") continue;   // imported account line: its entry lives in the imported account sheet
-        if (hasLink) must(await sb.from("client_ledger").delete().eq("manifest_item_id", x.id!));
+        if (hasLink) { must(await sb.from("client_ledger").delete().eq("manifest_item_id", x.id!)); linked.current.delete(x.id!); }
         ledgerFix.push({ id: x.id!, r: x.row });
       }
-      for (const r of inserted) ledgerFix.push({ id: r.id, r: fresh.find((f) => f.line_no === r.line_no) });
-      const ledger = ledgerFix.filter((x) => x.r && x.r.pay_mode === "account" && x.r.client_id && x.r.amount).map((x) => ({
+      for (const r of inserted) ledgerFix.push({ id: r.id, r });
+      const ledger = ledgerFix.filter((x) => x.r && x.r.pay_mode === "account" && x.r.client_id && Number(x.r.amount)).map((x) => ({
         client_id: x.r.client_id, entry_date: payload.manifest_date, kind: "charge", description: x.r.details,
         qty_text: x.r.qty_text, ref: `${payload.number}/${x.r.line_no}`, amount: x.r.amount, manifest_item_id: x.id, depot_id: payload.from_depot,
       }));
-      if (ledger.length) must(await sb.from("client_ledger").insert(ledger));
+      if (ledger.length) { must(await sb.from("client_ledger").insert(ledger)); ledger.forEach((l) => linked.current.add(l.manifest_item_id)); }
       // payments marked «خالص» reach the box of the depot where they were paid
       must(await sb.rpc("sync_manifest_cash", { p_manifest: mid }));
-      setDirty(false);
-      toast("تم الحفظ ✓");
-      if (isNew) nav(`/manifests/${mid}`, { replace: true });
-      else await loadManifest(mid);
-    } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
+
+      // what is now in the database
+      existing.forEach((x) => orig.current.set(x.id!, { ...x.o, ...x.row, id: x.id }));
+      inserted.forEach((r: any) => orig.current.set(r.id, r));
+      // give the page the new ids without touching anything typed meanwhile
+      setLinesRaw((ls) => ls.map((l) => {
+        const nid = !l.id ? idOf.get(l.uid) : undefined;
+        const ncid = !l.client_id ? newClient.get(l.uid) : undefined;
+        return nid || ncid ? { ...l, ...(nid ? { id: nid } : {}), ...(ncid ? { client_id: ncid } : {}) } : l;
+      }));
+      setRemovedRaw((r) => r.filter((x) => !removed.includes(x)));
+      savedVersion.current = startVersion;
+      setSaveState(version.current === startVersion ? "saved" : "pending");
+    } catch (e) { setErr((e as Error).message); setSaveState("error"); saving.current = false; return; }
+    saving.current = false;
+    // edits made while this save was running are saved right after
+    if (version.current !== startVersion) window.setTimeout(() => { save(); }, 400);
   }
+
+  // autosave: a moment after the last edit
+  useEffect(() => {
+    if (loading || saveState !== "pending" || !canWrite || locked) return;
+    const t = window.setTimeout(() => { save(); }, 1200);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines, head, removed, saveState, loading]);
+  // warn before leaving with unsaved edits; Ctrl+Z outside a text box = undo
+  useEffect(() => {
+    const leave = (e: BeforeUnloadEvent) => { if (version.current !== savedVersion.current) { e.preventDefault(); e.returnValue = ""; } };
+    const key = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && tag !== "INPUT" && tag !== "TEXTAREA") { e.preventDefault(); undo(); }
+    };
+    window.addEventListener("beforeunload", leave); window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("beforeunload", leave); window.removeEventListener("keydown", key); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function remove() {
     if (!confirm("حذف الرحلة وجميع طرودها؟ تُحذف معها القيود التي أنشأها التطبيق على حسابات الزبائن.")) return;
-    try { must(await sb.from("manifests").delete().eq("id", id!)); toast("تم الحذف"); nav("/manifests"); }
+    if (!tripId) { nav("/manifests"); return; }
+    try { must(await sb.from("manifests").delete().eq("id", tripId)); version.current = savedVersion.current; toast("تم الحذف"); nav("/manifests"); }
     catch (e) { setErr((e as Error).message); }
   }
 
@@ -260,15 +355,16 @@ export default function ManifestEdit() {
   };
   const stAt = (d: number) => (d === F ? st.inFrom : st.inTo);
   const truck = vehicles.find((v) => v.id === head.vehicle_id)?.code;
-  const delLine = (i: number, l: Line) => { if (l.id) setRemoved((r) => [...r, l.id!]); setDirty(true); setLines((ls) => ls.filter((_, k) => k !== i)); };
+  const delLine = (i: number, l: Line) => { remember(); if (l.id) setRemoved((r) => [...r, l.id!]); setLinesRaw((ls) => ls.filter((_, k) => k !== i)); };
 
   return (
     <Page
-      title={isNew ? "رحلة جديدة" : `الرحلة رقم ${head.number}`}
+      title={!tripId ? "رحلة جديدة" : `الرحلة رقم ${head.number}`}
       actions={<>
         {!isNew && <button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /> طباعة</button>}
         {!isNew && can("manifests.delete") && <button className="btn ghost" onClick={remove}>حذف</button>}
-        {!ro && <button className="btn" onClick={save} disabled={busy}>{busy ? <><span className="spinner sm" /> جارٍ الحفظ</> : "حفظ"}</button>}
+        {!ro && <button className="btn ghost" onClick={undo} disabled={undoCount === 0} title="تراجع (Ctrl+Z)"><Icon name="undo" size="sm" /> تراجع</button>}
+        {!ro && <SaveChip state={saveState} isNew={!tripId} onRetry={save} />}
       </>}
     >
       <div className="trip-head">
@@ -288,12 +384,12 @@ export default function ManifestEdit() {
       {locked && <div className="alert warn no-print">هذه الرحلة مقفلة لأنها أقدم من {lockDays} يومًا. يمكن تعديلها لمن يملك صلاحية «تعديل الرحلات المقفلة».</div>}
 
       <div className="trip-stats no-print">
-        <Stat label="الزبائن" value={st.clients} />
-        <Stat label="وُزِّعت" value={<>{st.delivered} <small className="muted">من {st.clients}</small></>} tone={st.delivered === st.clients && st.clients ? "ok" : "warn"} />
-        <Stat label="المجموع" value={money(total)} />
-        <Stat label="خالص في القرارة" value={money(stAt(1))} tone="info" />
-        <Stat label="خالص في الجزائر" value={money(stAt(2))} tone="orange" />
-        <Stat label="ديون الرحلة" value={money(st.debt)} tone={st.debt > 0 ? "bad" : "ok"} sub={st.account ? `على الحساب: ${money(st.account)}` : undefined} />
+        <Stat label="الزبائن" value={st.clients} icon="users" tone="violet" />
+        <Stat icon="check" label="وُزِّعت" value={<>{st.delivered} <small className="muted">من {st.clients}</small></>} tone={st.delivered === st.clients && st.clients ? "ok" : "warn"} />
+        <Stat label="المجموع" value={money(total)} icon="banknote" />
+        <Stat label="خالص في القرارة" value={money(stAt(1))} tone="info" icon="coins" />
+        <Stat label="خالص في الجزائر" value={money(stAt(2))} tone="orange" icon="coins" />
+        <Stat icon="clock" label="ديون الرحلة" value={money(st.debt)} tone={st.debt > 0 ? "bad" : "ok"} sub={st.account ? `على الحساب: ${money(st.account)}` : undefined} />
       </div>
 
       {!isNew && <div className="toolbar no-print"><div className="seg">
@@ -301,44 +397,44 @@ export default function ManifestEdit() {
         <button className={tab === "driver" ? "on" : ""} onClick={() => setTab("driver")}>حساب السائق</button>
       </div></div>}
 
-      {tab === "driver" && !isNew ? <DriverTab manifestId={id!} head={head} drivers={drivers} /> : (<>
+      {tab === "driver" && !isNew ? <DriverTab manifestId={tripId!} head={head} drivers={drivers} /> : (<>
       <details className="card no-print trip-info" open={isNew}>
         <summary>معلومات الرحلة (الرقم، التاريخ، الاتجاه، الشاحنة، السائق)</summary>
         <fieldset disabled={ro} style={{ border: 0, padding: 0, margin: "10px 0 0" }}>
           <div className="form" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-            <Field label="رقم الرحلة"><input className="num" inputMode="numeric" value={head.number} onChange={(e) => { setDirty(true); setHead({ ...head, number: e.target.value.replace(/\D/g, "") }); }} /></Field>
-            <Field label="التاريخ"><input type="date" value={head.manifest_date} onChange={(e) => { setDirty(true); setHead({ ...head, manifest_date: e.target.value }); }} /></Field>
+            <Field label="رقم الرحلة"><input className="num" inputMode="numeric" value={head.number} onChange={(e) => { setHead({ ...head, number: e.target.value.replace(/\D/g, "") }); }} /></Field>
+            <Field label="التاريخ"><input type="date" value={head.manifest_date} onChange={(e) => { setHead({ ...head, manifest_date: e.target.value }); }} /></Field>
             <Field label="الاتجاه">
-              <select value={`${head.from_depot}-${head.to_depot}`} onChange={(e) => { const [f, t] = e.target.value.split("-"); setDirty(true); setHead({ ...head, from_depot: Number(f), to_depot: Number(t) }); }}>
+              <select value={`${head.from_depot}-${head.to_depot}`} onChange={(e) => { const [f, t] = e.target.value.split("-"); setHead({ ...head, from_depot: Number(f), to_depot: Number(t) }); }}>
                 <option value="1-2">من القرارة إلى الجزائر</option><option value="2-1">من الجزائر إلى القرارة</option>
               </select>
             </Field>
             <Field label="النوع">
-              <select value={head.kind} onChange={(e) => { setDirty(true); setHead({ ...head, kind: e.target.value }); }}>
+              <select value={head.kind} onChange={(e) => { setHead({ ...head, kind: e.target.value }); }}>
                 <option value="regular">شاحنة الشركة</option><option value="public">نقل عمومي (ناقل خارجي)</option><option value="course">رحلة خاصة</option>
               </select>
             </Field>
             {head.kind === "public" ? (<>
-              <Field label="اسم الناقل"><input value={head.carrier_name} onChange={(e) => { setDirty(true); setHead({ ...head, carrier_name: e.target.value }); }} /></Field>
-              <Field label="نسبة العمولة بالمئة" hint="مثال: 25"><input className="num" inputMode="decimal" value={head.commission_rate} onChange={(e) => { setDirty(true); setHead({ ...head, commission_rate: e.target.value }); }} /></Field>
+              <Field label="اسم الناقل"><input value={head.carrier_name} onChange={(e) => { setHead({ ...head, carrier_name: e.target.value }); }} /></Field>
+              <Field label="نسبة العمولة بالمئة" hint="مثال: 25"><input className="num" inputMode="decimal" value={head.commission_rate} onChange={(e) => { setHead({ ...head, commission_rate: e.target.value }); }} /></Field>
             </>) : (<>
               <Field label="الشاحنة">
-                <select value={head.vehicle_id} onChange={(e) => { setDirty(true); setHead({ ...head, vehicle_id: e.target.value }); }}>
+                <select value={head.vehicle_id} onChange={(e) => { setHead({ ...head, vehicle_id: e.target.value }); }}>
                   <option value="">—</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.code}</option>)}
                 </select>
               </Field>
               <Field label="السائق">
-                <select value={head.driver_id} onChange={(e) => { setDirty(true); setHead({ ...head, driver_id: e.target.value }); }}>
+                <select value={head.driver_id} onChange={(e) => { setHead({ ...head, driver_id: e.target.value }); }}>
                   <option value="">—</option>{drivers.map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
                 </select>
               </Field>
             </>)}
             <Field label="حالة الرحلة">
-              <select value={head.status} onChange={(e) => { setDirty(true); setHead({ ...head, status: e.target.value }); }}>
+              <select value={head.status} onChange={(e) => { setHead({ ...head, status: e.target.value }); }}>
                 <option value="open">قيد التحضير</option><option value="loaded">محمَّلة</option><option value="arrived">وصلت</option><option value="closed">مغلقة</option>
               </select>
             </Field>
-            <Field label="ملاحظات"><input value={head.notes} onChange={(e) => { setDirty(true); setHead({ ...head, notes: e.target.value }); }} /></Field>
+            <Field label="ملاحظات"><input value={head.notes} onChange={(e) => { setHead({ ...head, notes: e.target.value }); }} /></Field>
           </div>
         </fieldset>
       </details>
@@ -354,7 +450,7 @@ export default function ManifestEdit() {
           </thead>
           <tbody>
             {lines.map((l, i) => (
-              <tr key={l.id ?? `n${i}`}>
+              <tr key={l.uid}>
                 <td className="num muted">{i + 1}</td>
                 <td>
                   <input list="clients" aria-label={`اسم الزبون، السطر ${i + 1}`} value={l.client_name} disabled={ro} onChange={(e) => set(i, { client_name: e.target.value })} />
@@ -394,7 +490,7 @@ export default function ManifestEdit() {
       {/* phone: one card per client */}
       <div className="line-cards">
         {lines.map((l, i) => (
-          <div key={l.id ?? `c${i}`} className={`line-card ${l.delivered ? "dlv" : ""}`}>
+          <div key={l.uid} className={`line-card ${l.delivered ? "dlv" : ""}`}>
             <div className="lc-top">
               <span className="lc-no">{i + 1}</span>
               <input list="clients" aria-label="اسم الزبون" placeholder="اسم الزبون" value={l.client_name} disabled={ro} onChange={(e) => set(i, { client_name: e.target.value })} />
@@ -417,12 +513,6 @@ export default function ManifestEdit() {
       </div>
       </>)}
 
-      {!ro && dirty && tab === "lines" && (
-        <div className="save-bar no-print">
-          <span>توجد تغييرات غير محفوظة</span>
-          <button className="btn" onClick={save} disabled={busy}>{busy ? <><span className="spinner sm" /> جارٍ الحفظ</> : "حفظ"}</button>
-        </div>
-      )}
     </Page>
   );
 }
@@ -452,4 +542,13 @@ function DriverTab({ manifestId, head, drivers }: { manifestId: string; head: an
         onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
     </Card>
   );
+}
+
+/** autosave status shown where the «save» button used to be */
+function SaveChip({ state, isNew, onRetry }: { state: string; isNew: boolean; onRetry: () => void }) {
+  if (state === "saving") return <span className="save-chip saving"><span className="spinner sm" /> جارٍ الحفظ…</span>;
+  if (state === "error") return <button className="save-chip error" onClick={onRetry}><Icon name="alert" size="sm" /> لم يُحفظ — إعادة المحاولة</button>;
+  if (state === "pending") return <span className="save-chip pending"><Icon name="cloud" size="sm" /> {isNew ? "يُحفظ بعد كتابة أول زبون" : "سيُحفظ تلقائيًا…"}</span>;
+  if (state === "saved") return <span className="save-chip saved"><Icon name="saved" size="sm" /> محفوظ</span>;
+  return <span className="save-chip saved"><Icon name="saved" size="sm" /> الحفظ تلقائي</span>;
 }

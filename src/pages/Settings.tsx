@@ -41,14 +41,24 @@ function GeneralSettings({ tab }: { tab: Tab }) {
   const ro = !can("settings.edit");
   const [f, setF] = useState<S>(settings);
   const [ratesText, setRatesText] = useState((settings.km_rates ?? []).join("، "));
-  useEffect(() => { setF(settings); setRatesText((settings.km_rates ?? []).join("، ")); }, [settings]);
-  const set = <K extends keyof S>(k: K, v: S[K]) => setF({ ...f, [k]: v });
+  const [touched, setTouched] = useState(0);
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  useEffect(() => { if (!touched) { setF(settings); setRatesText((settings.km_rates ?? []).join("، ")); } }, [settings]);
+  // autosave a moment after the last change
+  useEffect(() => {
+    if (!touched || ro) return;
+    const t = window.setTimeout(() => { save(); }, 900);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [touched]);
+  const mark = () => setTouched((x) => x + 1);
+  const set = <K extends keyof S>(k: K, v: S[K]) => { setF({ ...f, [k]: v }); mark(); };
   const co = (k: keyof S["company"]) => ({ value: f.company[k] ?? "", disabled: ro,
-    onChange: (e: any) => setF({ ...f, company: { ...f.company, [k]: e.target.value } }) });
+    onChange: (e: any) => { setF({ ...f, company: { ...f.company, [k]: e.target.value } }); mark(); } });
   const n = (k: keyof S, mode: "decimal" | "numeric" = "decimal") => ({ className: "num", inputMode: mode, disabled: ro,
-    value: String(f[k] ?? ""), onChange: (e: any) => setF({ ...f, [k]: e.target.value }) });
+    value: String(f[k] ?? ""), onChange: (e: any) => { setF({ ...f, [k]: e.target.value }); mark(); } });
   const yes = (k: keyof S) => (
-    <select disabled={ro} value={f[k] ? "1" : "0"} onChange={(e) => setF({ ...f, [k]: e.target.value === "1" })}>
+    <select disabled={ro} value={f[k] ? "1" : "0"} onChange={(e) => { setF({ ...f, [k]: e.target.value === "1" }); mark(); }}>
       <option value="1">نعم</option><option value="0">لا</option></select>);
 
   async function save() {
@@ -71,9 +81,11 @@ function GeneralSettings({ tab }: { tab: Tab }) {
       debt_overdue_days: Math.max(0, Math.round(num(f.debt_overdue_days))),
       idle_logout_minutes: Math.max(0, Math.round(num(f.idle_logout_minutes))),
     };
-    if (Object.values(out).some((v) => typeof v === "number" && v < 0)) { toast("لا تُقبل القيم السالبة", "bad"); return; }
+    if (Object.values(out).some((v) => typeof v === "number" && (v < 0 || !Number.isFinite(v)))) { toast("لا تُقبل القيم السالبة", "bad"); return; }
+    setState("saving");
     if (!(out.km_rates as number[]).includes(out.km_rate_default as number)) (out.km_rates as number[]).unshift(out.km_rate_default as number);
-    const ok = await attempt(async () => must(await sb.from("settings").upsert(Object.entries(out).map(([key, value]) => ({ key, value })))), "حُفظت الإعدادات ✓");
+    const ok = await attempt(async () => must(await sb.from("settings").upsert(Object.entries(out).map(([key, value]) => ({ key, value })))));
+    setState(ok ? "saved" : "idle");
     if (ok) await reloadSettings();
   }
 
@@ -101,7 +113,7 @@ function GeneralSettings({ tab }: { tab: Tab }) {
       </div>}
       {tab === "trips" && <div className="form">
         <Field label="سعر الكيلومتر الافتراضي"><input {...n("km_rate_default")} /></Field>
-        <Field label="أسعار الكيلومتر المتاحة" hint="افصل بينها بفاصلة، مثال: 7.5، 8.5"><input className="num" disabled={ro} value={ratesText} onChange={(e) => setRatesText(e.target.value)} /></Field>
+        <Field label="أسعار الكيلومتر المتاحة" hint="افصل بينها بفاصلة، مثال: 7.5، 8.5"><input className="num" disabled={ro} value={ratesText} onChange={(e) => { setRatesText(e.target.value); mark(); }} /></Field>
         <Field label="سلفة الطريق الافتراضية"><input {...n("trip_road_advance")} /></Field>
         <Field label="الطريق الافتراضي"><input disabled={ro} value={f.trip_default_route} onChange={(e) => set("trip_default_route", e.target.value)} /></Field>
       </div>}
@@ -116,7 +128,10 @@ function GeneralSettings({ tab }: { tab: Tab }) {
         <Field label="يُعدّ الدين متأخرًا بعد (يوم)" hint="يُميَّز في صفحة الديون. 0 = دون تمييز"><input {...n("debt_overdue_days", "numeric")} /></Field>
         <Field label="الخروج التلقائي بعد عدم النشاط (دقيقة)" hint="0 = معطّل"><input {...n("idle_logout_minutes", "numeric")} /></Field>
       </div>}
-      {!ro && <div className="row" style={{ marginTop: 14 }}><Btn onClick={save}>حفظ الإعدادات</Btn></div>}
+      {!ro && <div className="row" style={{ marginTop: 14 }}>
+        {state === "saving" ? <span className="save-chip saving"><span className="spinner sm" /> جارٍ الحفظ…</span>
+          : <span className="save-chip saved"><Icon name="saved" size="sm" /> {state === "saved" ? "حُفظت الإعدادات" : "الحفظ تلقائي عند كل تغيير"}</span>}
+      </div>}
     </Card>
   );
 }
@@ -129,25 +144,20 @@ function Permissions() {
   const [grid, setGrid] = useState<Set<string> | null>(null);
   useEffect(() => { if (data) setGrid(new Set((data as any[]).map((r) => `${r.role}|${r.perm}`))); }, [data]);
   if (loading || !grid) return error ? <ErrorBox msg={error} /> : <Loading />;
-  const orig = new Set((data as any[]).map((r) => `${r.role}|${r.perm}`));
-  const dirty = grid.size !== orig.size || [...grid].some((k) => !orig.has(k));
-  const toggle = (k: string) => { const g = new Set(grid); if (g.has(k)) g.delete(k); else g.add(k); setGrid(g); };
-
-  async function save() {
-    const add = [...grid!].filter((k) => !orig.has(k)).map((k) => { const [role, perm] = k.split("|"); return { role, perm }; });
-    const del = [...orig].filter((k) => !grid!.has(k));
-    const ok = await attempt(async () => {
-      if (add.length) must(await sb.from("role_permissions").insert(add));
-      for (const k of del) { const [role, perm] = k.split("|"); must(await sb.from("role_permissions").delete().eq("role", role).eq("perm", perm)); }
-    }, "حُفظت الصلاحيات ✓ — تُطبَّق عند الدخول التالي لكل مستخدم");
-    if (ok) reload();
-  }
+  // every tick is saved at once (no save button)
+  const toggle = async (k: string) => {
+    const [role, perm] = k.split("|");
+    const on = !grid.has(k);
+    const g = new Set(grid); if (on) g.add(k); else g.delete(k); setGrid(g);
+    const ok = await attempt(async () => must(on ? await sb.from("role_permissions").insert({ role, perm })
+      : await sb.from("role_permissions").delete().eq("role", role).eq("perm", perm)));
+    if (!ok) reload(); else toast(on ? "مُنحت الصلاحية ✓" : "سُحبت الصلاحية");
+  };
 
   return (
-    <Card title="الصلاحيات حسب المنصب" extra={isAdmin && dirty && <div className="row">
-      <button className="btn ghost sm" onClick={() => setGrid(new Set(orig))}>تراجع</button><Btn className="btn sm" onClick={save}>حفظ التغييرات</Btn></div>}>
+    <Card title="الصلاحيات حسب المنصب" extra={isAdmin && <span className="save-chip saved"><Icon name="saved" size="sm" /> تُحفظ كل خانة فور الضغط عليها</span>}>
       <p className="small muted">
-        {isAdmin ? "اضغط على الخانة لمنح الصلاحية أو سحبها. المدير العام يملك جميع الصلاحيات دائمًا. تطبّق قاعدة البيانات هذه الصلاحيات نفسها، فلا يمكن تجاوزها من خارج التطبيق."
+        {isAdmin ? "اضغط على الخانة لمنح الصلاحية أو سحبها، وتُحفظ فورًا. المدير العام يملك جميع الصلاحيات دائمًا. تطبّق قاعدة البيانات هذه الصلاحيات نفسها، فلا يمكن تجاوزها من خارج التطبيق."
           : "هذا الجدول للاطلاع. يعدّله المدير العام وحده."}
       </p>
       <div className="table-wrap keep perm-table">

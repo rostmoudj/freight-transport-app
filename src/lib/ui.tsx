@@ -1,5 +1,6 @@
 import { Icon } from "./icons";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import type { IconName } from "./icons";
 
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
@@ -20,11 +21,19 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
 
 const NAV_TITLES = new Set(["الرئيسية", "القوائم", "الزبائن", "الديون", "الصناديق", "الإعدادات", "العمال", "ملاحظات الاستيراد", "استيراد البيانات", "الحوالات", "الرحلات", "حسابات السائقين"]);
 
+/** icon + colour of the current section (set by the app shell, shown in every page title) */
+export const SectionCtx = createContext<{ ico: IconName; color: string } | null>(null);
+
 export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+  const sec = useContext(SectionCtx);
+  const dup = NAV_TITLES.has(title);
   return (
     <section className="page">
       <header className="page-head">
-        <h1 className={NAV_TITLES.has(title) ? "dup" : ""}>{title}</h1>
+        <div className={`page-title ${dup ? "dup" : ""}`}>
+          {sec && <span className="page-ico" style={{ ["--c" as string]: sec.color }}><Icon name={sec.ico} /></span>}
+          <h1 className={dup ? "dup" : ""}>{title}</h1>
+        </div>
         <div className="page-actions">{actions}</div>
       </header>
       {children}
@@ -41,9 +50,10 @@ export function Card({ title, children, extra }: { title?: ReactNode; children: 
   );
 }
 
-export function Stat({ label, value, tone, sub }: { label: string; value: ReactNode; tone?: string; sub?: ReactNode }) {
+export function Stat({ label, value, tone, sub, icon }: { label: string; value: ReactNode; tone?: string; sub?: ReactNode; icon?: IconName }) {
   return (
-    <div className={`stat ${tone ?? ""}`}>
+    <div className={`stat ${tone ?? ""} ${icon ? "has-ico" : ""}`}>
+      {icon && <span className="stat-ico"><Icon name={icon} /></span>}
       <span className="stat-label">{label}</span>
       <strong className="stat-value">{value}</strong>
       {sub && <span className="stat-sub">{sub}</span>}
@@ -57,7 +67,9 @@ export function Badge({ tone, children }: { tone?: string; children: ReactNode }
 
 export function Loading() { return <div className="loading"><span className="spinner" /> جارٍ التحميل…</div>; }
 export function ErrorBox({ msg }: { msg: string | null }) { return msg ? <div className="alert bad">{msg}</div> : null; }
-export function Empty({ children }: { children: ReactNode }) { return <div className="empty">{children}</div>; }
+export function Empty({ children, icon = "box" }: { children: ReactNode; icon?: IconName }) {
+  return <div className="empty"><span className="empty-ico"><Icon name={icon} size="lg" /></span><div>{children}</div></div>;
+}
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (

@@ -27,9 +27,9 @@ export default function Transfers() {
   return (
     <Page title="الحوالات المالية" actions={can("transfers.create") && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> حوالة جديدة</button>}>
       <div className="grid c3" style={{ marginBottom: 14 }}>
-        <Stat label="حوالات لم تُدفع بعد" value={money(pend)} tone="warn" />
-        <Stat label="العمولات (حسب التصفية)" value={money(comm)} tone="ok" />
-        <Stat label="عدد الحوالات" value={rows.length} />
+        <Stat label="حوالات لم تُدفع بعد" value={money(pend)} tone="warn" icon="clock" />
+        <Stat label="العمولات (حسب التصفية)" value={money(comm)} tone="ok" icon="coins" />
+        <Stat label="عدد الحوالات" value={rows.length} icon="swap" tone="info" />
       </div>
       <div className="toolbar">
         <div className="seg">{([["pending", "تنتظر الدفع"], ["paid", "مدفوعة"], ["all", "الكل"]] as const).map(([k, l]) =>

@@ -44,11 +44,11 @@ export default function ClientDetail() {
     </>}>
       <div className="print-only"><h2>Trans Speed — كشف حساب: {c.name}</h2><p className="ltr">{dmy(today())}</p></div>
       <div className="grid c4" style={{ marginBottom: 14 }}>
-        <Stat label="الرصيد الحالي" value={money(bal?.balance)} tone={Number(bal?.balance) > 0 ? "bad" : "ok"}
+        <Stat icon="banknote" label="الرصيد الحالي" value={money(bal?.balance)} tone={Number(bal?.balance) > 0 ? "bad" : "ok"}
           sub={Number(bal?.balance) > 0 ? "عليه" : Number(bal?.balance) < 0 ? "له" : "مسدد"} />
-        <Stat label="رصيد 2025" value={money(c.opening_balance)} />
-        <Stat label="الهاتف" value={<span className="ltr" style={{ fontSize: 17 }}>{phone(c.phone) || "—"}</span>} />
-        <Stat label="عدد الطرود" value={items.length} />
+        <Stat icon="calendar" tone="info" label="رصيد 2025" value={money(c.opening_balance)} />
+        <Stat icon="phone" tone="violet" label="الهاتف" value={<span className="ltr" style={{ fontSize: 17 }}>{phone(c.phone) || "—"}</span>} />
+        <Stat icon="box" tone="warn" label="عدد الطرود" value={items.length} />
       </div>
       <div className="toolbar no-print">
         <div className="seg">

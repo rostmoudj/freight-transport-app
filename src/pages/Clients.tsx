@@ -39,9 +39,9 @@ export default function Clients() {
       </div>
       {accountOnly && (
         <div className="grid c3" style={{ marginBottom: 14 }}>
-          <Stat label="مجموع ديون الزبائن" value={money(owed)} tone="bad" />
-          <Stat label="مجموع المستحق للزبائن" value={money(-credit)} tone="ok" />
-          <Stat label="الصافي" value={money(owed + credit)} />
+          <Stat icon="clock" label="مجموع ديون الزبائن" value={money(owed)} tone="bad" />
+          <Stat icon="coins" label="مجموع المستحق للزبائن" value={money(-credit)} tone="ok" />
+          <Stat icon="banknote" tone="info" label="الصافي" value={money(owed + credit)} />
         </div>
       )}
       <ErrorBox msg={error} />
