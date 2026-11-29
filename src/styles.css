@@ -254,3 +254,26 @@ td.neg, .neg { color: var(--bad); } td.pos, .pos { color: var(--ok); }
   .modal { max-height: 96vh; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---- v1.5.0 ---- */
+button.box-card, a.box-card { font: inherit; text-align: start; color: inherit; text-decoration: none; }
+.spinner.sm { width: 12px; height: 12px; border-width: 2px; margin-inline-end: 4px; }
+button:disabled { opacity: .6; cursor: not-allowed; }
+tr.late td:first-child { box-shadow: inset -3px 0 0 var(--bad, #c0392b); }
+.perm-table td.c, .perm-table th.c { text-align: center; width: 92px; }
+.perm-table input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; }
+.perm-table tr.grp-row td { background: var(--sunk); position: sticky; }
+@media (max-width: 760px) {
+  /* 16px stops iOS zooming into fields; bigger touch targets */
+  .field input, .field select, .field textarea, .toolbar input, .toolbar select { font-size: 16px; }
+  .icon-btn { min-width: 40px; min-height: 40px; }
+  .btn.sm { min-height: 38px; }
+  .perm-table td.c, .perm-table th.c { width: 64px; }
+}
+.perm-table th.lbl { min-width: 220px; }
+@media (max-width: 760px) {
+  .perm-table .adm { display: none; }
+  .perm-table th.lbl { min-width: 120px; }
+  .perm-table td, .perm-table th { font-size: 12px; padding: 8px 6px; }
+  .perm-table td.c, .perm-table th.c { width: 52px; }
+}

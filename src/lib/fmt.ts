@@ -26,7 +26,7 @@ export const PAY_MODES: Record<string, { label: string; tone: string }> = {
 
 export const ROLES: Record<string, string> = {
   admin: "المدير العام",
-  manager: "مسير",
+  manager: "مُسيِّر",
   agent: "عون مخزن",
   driver: "سائق",
   viewer: "مشاهد",
@@ -41,7 +41,7 @@ export const CATEGORIES: Record<string, string> = {
   food: "إطعام",
   road: "مصاريف الطريق",
   wage: "أجرة",
-  advance: "تسبيق / سلفة",
+  advance: "سلفة",
   rent: "كراء",
   electricity: "كهرباء وماء",
   purchase: "شراء",
@@ -60,7 +60,10 @@ export const norm = (s: string) =>
 
 export const num = (v: string | number | null | undefined) => {
   if (v === null || v === undefined) return 0;
-  const n = Number(String(v).replace(/[\s,]/g, ""));
+  let t = String(v).replace(/[\s\u00a0]/g, "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  // "1500,50" (decimal comma) → 1500.50 ; "12,420.00" (thousands comma) → 12420.00
+  if (!t.includes(".") && /^-?\d+,\d{1,2}$/.test(t)) t = t.replace(",", ".");
+  const n = Number(t.replace(/,/g, ""));
   return Number.isFinite(n) ? n : 0;
 };
 

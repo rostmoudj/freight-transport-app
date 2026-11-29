@@ -4,13 +4,15 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { CATEGORIES, dmy, money, monthRange, num, thisMonth, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
-import { Badge, Card, Empty, ErrorBox, Field, Loading, Modal, Page, toast, useAsync } from "../lib/ui";
+import { attempt, Badge, Btn, Card, Empty, ErrorBox, Field, Loading, Modal, Page, toast, useAsync } from "../lib/ui";
 
 const BOX_CLASS: Record<number, string> = { 1: "", 2: "alg", 3: "gen" };
 const DENOMS = [2000, 1000, 500, 200, 100, 50, 20, 10, 5];
 
 export default function Cash() {
-  const { profile, isBoss, isStaff } = useAuth();
+  const { profile, can } = useAuth();
+  const allAccess = can("cash.all_boxes");
+  const canDel = can("cash.delete");
   const [sp, setSp] = useSearchParams();
   const [month, setMonth] = useState(thisMonth());
   const [modal, setModal] = useState<null | "in" | "out" | "transfer" | "count">(null);
@@ -25,7 +27,7 @@ export default function Cash() {
   }, []);
 
   const allBoxes = data?.boxes ?? [];
-  const seesAll = isBoss || profile?.role === "viewer";
+  const seesAll = allAccess;
   const boxes = seesAll ? allBoxes : allBoxes.filter((b: any) => b.id === profile?.depot_id);
   const boxId = Number(sp.get("box") ?? (profile?.depot_id ?? boxes[0]?.id ?? 1));
   const box = boxes.find((b: any) => b.id === boxId) ?? boxes[0];
@@ -42,15 +44,12 @@ export default function Cash() {
   }, [box?.id, month]);
 
   async function receive(t: any) {
-    try {
-      must(await sb.from("box_transfers").update({ received: true, received_at: new Date().toISOString() }).eq("id", t.id));
-      toast("تم تأكيد الاستلام ✓"); reload(); mv.reload();
-    } catch (e) { toast((e as Error).message, "bad"); }
+    if (await attempt(async () => must(await sb.rpc("receive_box_transfer", { p_id: t.id })), "تم تأكيد الاستلام ✓")) { reload(); mv.reload(); }
   }
 
   if (loading) return <Loading />;
   const name = (id: number) => boxes.find((b: any) => b.id === id)?.name_ar ?? ["", "صندوق القرارة", "صندوق الجزائر", "الصندوق العام"][id];
-  const myBoxes = isBoss ? [1, 2, 3] : boxes.map((b: any) => b.id);
+  const myBoxes = allAccess ? [1, 2, 3] : boxes.map((b: any) => b.id);
   const lines = [
     ...(mv.data?.moves ?? []).map((m: any) => ({ date: m.move_date, desc: m.description, cat: CATEGORIES[m.category] ?? m.category, inn: m.direction === "in" ? Number(m.amount) : 0, out: m.direction === "out" ? Number(m.amount) : 0, id: m.id, kind: "m" })),
     ...(mv.data?.transfers ?? []).map((t: any) => t.from_box === box?.id
@@ -60,22 +59,22 @@ export default function Cash() {
   const tin = lines.reduce((s, l) => s + l.inn, 0), tout = lines.reduce((s, l) => s + l.out, 0);
 
   return (
-    <Page title="الصناديق" actions={isStaff && <>
-      <button className="btn green" onClick={() => setModal("in")}><Icon name="plus" size="sm" /> إيراد</button>
-      <button className="btn red" onClick={() => setModal("out")}><Icon name="minus" size="sm" /> مصروف</button>
-      <button className="btn ghost" onClick={() => setModal("transfer")}><Icon name="swap" size="sm" /> تحويل إلى صندوق</button>
-      <button className="btn ghost" onClick={() => setModal("count")}><Icon name="calc" size="sm" /> جرد الصندوق</button>
+    <Page title="الصناديق" actions={box && <>
+      {can("cash.entry") && <button className="btn green" onClick={() => setModal("in")}><Icon name="plus" size="sm" /> إيراد</button>}
+      {can("cash.entry") && <button className="btn red" onClick={() => setModal("out")}><Icon name="minus" size="sm" /> مصروف</button>}
+      {can("cash.box_transfer") && <button className="btn ghost" onClick={() => setModal("transfer")}><Icon name="swap" size="sm" /> تحويل إلى صندوق</button>}
+      {can("cash.count") && <button className="btn ghost" onClick={() => setModal("count")}><Icon name="calc" size="sm" /> جرد الصندوق</button>}
     </>}>
       <ErrorBox msg={error} />
       <div className="boxes" style={{ marginBottom: 14 }}>
         {boxes.map((b: any) => (
-          <div key={b.id} className={`box-card ${BOX_CLASS[b.id]} ${b.id === box?.id ? "sel" : ""}`} onClick={() => setSp({ box: String(b.id) })}>
+          <button type="button" key={b.id} className={`box-card ${BOX_CLASS[b.id]} ${b.id === box?.id ? "sel" : ""}`} onClick={() => setSp({ box: String(b.id) })} aria-pressed={b.id === box?.id}>
             <span>{b.name_ar}</span><strong>{money(b.balance)}</strong>
             <small className="ltr">+{money(b.total_in)} / −{money(b.total_out)}</small>
-          </div>
+          </button>
         ))}
         {data?.total && seesAll && boxes.length === 3 && (
-          <div className="box-card total"><span>الرصيد الكلي (الثلاث صناديق)</span><strong>{money(data.total.grand_total)}</strong>
+          <div className="box-card total"><span>الرصيد الكلي (الصناديق الثلاثة)</span><strong>{money(data.total.grand_total)}</strong>
             <small>في الطريق: <span className="ltr">{money(data.total.in_transit)}</span></small></div>
         )}
       </div>
@@ -84,8 +83,8 @@ export default function Cash() {
         <Card title="تحويلات في الطريق — تنتظر تأكيد الاستلام">
           <table><tbody>
             {data!.pending.filter((t: any) => myBoxes.includes(t.to_box)).map((t: any) => (
-              <tr key={t.id}><td className="ltr">{dmy(t.move_date)}</td><td>{name(t.from_box)} ← {name(t.to_box)}</td><td>{t.note}</td>
-                <td className="num"><b>{money(t.amount)}</b></td><td><button className="btn sm green" onClick={() => receive(t)}>تم الاستلام</button></td></tr>
+              <tr key={t.id}><td className="ltr">{dmy(t.move_date)}</td><td>من {name(t.from_box)} إلى {name(t.to_box)}</td><td>{t.note}</td>
+                <td className="num"><b>{money(t.amount)}</b></td><td>{can("cash.box_transfer") && <Btn className="btn sm green" onClick={() => receive(t)}>تم الاستلام</Btn>}</td></tr>
             ))}
           </tbody></table>
         </Card>
@@ -93,25 +92,27 @@ export default function Cash() {
 
       <div className="toolbar" style={{ marginTop: 14 }}>
         <b>{box?.name_ar}</b>
-        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ maxWidth: 180 }} />
-        <button className="btn sm ghost" onClick={() => setMonth("")}>كل السنة</button>
+        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ maxWidth: 180 }} aria-label="الشهر" />
+        <button className={`btn sm ${month ? "ghost" : ""}`} onClick={() => setMonth("")}>كل الفترات</button>
       </div>
-      {mv.loading ? <Loading /> : lines.length === 0 ? <Empty>لا توجد حركات في هذه الفترة.</Empty> : (
+      <ErrorBox msg={mv.error} />
+      {mv.loading ? <Loading /> : mv.error ? null : lines.length === 0 ? <Empty>لا توجد حركات في هذه الفترة.</Empty> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>التاريخ</th><th>التعيين</th><th>الصنف</th><th className="num">الإيرادات</th><th className="num">المصروفات</th>{profile?.role === "admin" && <th />}</tr></thead>
+            <thead><tr><th>التاريخ</th><th>البيان</th><th>الصنف</th><th className="num">الإيرادات</th><th className="num">المصروفات</th>{canDel && <th />}</tr></thead>
             <tbody>
               {lines.map((l) => (
                 <tr key={l.kind + l.id}>
                   <td className="ltr">{dmy(l.date)}</td><td>{l.desc}</td><td><Badge tone="muted">{l.cat}</Badge></td>
                   <td className="num pos">{l.inn ? money(l.inn) : ""}</td><td className="num neg">{l.out ? money(l.out) : ""}</td>
-                  {profile?.role === "admin" && <td>{l.kind === "m" && <button className="icon-btn" onClick={async () => {
-                    if (!confirm("حذف هذه الحركة؟")) return; must(await sb.from("cash_movements").delete().eq("id", l.id)); reload(); mv.reload();
+                  {canDel && <td>{l.kind === "m" && <button className="icon-btn" title="حذف" aria-label="حذف الحركة" onClick={async () => {
+                    if (!confirm("حذف هذه الحركة؟ إن كانت تحصيلًا أو دفعة زبون فسيُلغى أثرها هناك أيضًا.")) return;
+                    if (await attempt(async () => must(await sb.from("cash_movements").delete().eq("id", l.id)), "تم الحذف ✓")) { reload(); mv.reload(); }
                   }}><Icon name="x" size="sm" /></button>}</td>}
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={3}>مجموع الفترة — الفرق: <span className="ltr">{money(tin - tout)}</span></td><td className="num">{money(tin)}</td><td className="num">{money(tout)}</td>{profile?.role === "admin" && <td />}</tr></tfoot>
+            <tfoot><tr><td colSpan={3}>مجموع الفترة — الفرق: <span className="ltr">{money(tin - tout)}</span></td><td className="num">{money(tin)}</td><td className="num">{money(tout)}</td>{canDel && <td />}</tr></tfoot>
           </table>
         </div>
       )}
@@ -133,12 +134,20 @@ export default function Cash() {
 }
 
 function MoveForm({ dir, boxId, onClose, onSaved }: { dir: "in" | "out"; boxId: number; onClose: () => void; onSaved: () => void }) {
-  const { profile, isBoss } = useAuth();
+  const { profile, can, settings } = useAuth();
   const [f, setF] = useState({ box: boxId, date: today(), amount: "", category: dir === "in" ? "transport" : "fuel", desc: "" });
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     try {
       const a = num(f.amount); if (a <= 0) throw new Error("المبلغ غير صحيح");
+      if (dir === "out") {
+        const big = Number(settings.cash_large_expense) || 0;
+        if (big > 0 && a >= big && !confirm(`مصروف كبير (${money(a)}). هل أنت متأكد؟`)) return;
+        if (settings.cash_block_negative) {
+          const b = must(await sb.from("v_cash_balances").select("balance").eq("id", Number(f.box)).maybeSingle());
+          if (b && a > Number(b.balance) + 0.001) throw new Error(`رصيد الصندوق لا يكفي (${money(b.balance)})`);
+        }
+      }
       must(await sb.from("cash_movements").insert({ box_id: Number(f.box), move_date: f.date, direction: dir, category: f.category, amount: a, description: f.desc || null, created_by: profile?.user_id }));
       toast("تم ✓"); onSaved();
     } catch (e) { setErr((e as Error).message); }
@@ -147,21 +156,21 @@ function MoveForm({ dir, boxId, onClose, onSaved }: { dir: "in" | "out"; boxId: 
     <Modal title={dir === "in" ? "إيراد للصندوق" : "مصروف من الصندوق"} onClose={onClose}>
       <ErrorBox msg={err} />
       <div className="form">
-        <Field label="الصندوق"><select value={f.box} disabled={!isBoss} onChange={(e) => setF({ ...f, box: Number(e.target.value) })}>
+        <Field label="الصندوق"><select value={f.box} disabled={!can("cash.all_boxes")} onChange={(e) => setF({ ...f, box: Number(e.target.value) })}>
           <option value={1}>صندوق القرارة</option><option value={2}>صندوق الجزائر</option><option value={3}>الصندوق العام</option></select></Field>
         <Field label="التاريخ"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
         <Field label="المبلغ"><input className="num" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} autoFocus /></Field>
         <Field label="الصنف"><select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
           {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-        <Field label="التعيين"><input value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></Field>
+        <Field label="البيان"><input value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></Field>
       </div>
-      <div className="row" style={{ marginTop: 14 }}><button className={`btn ${dir === "in" ? "green" : "red"}`} onClick={save}>حفظ</button></div>
+      <div className="row" style={{ marginTop: 14 }}><Btn className={`btn ${dir === "in" ? "green" : "red"}`} onClick={save}>حفظ</Btn></div>
     </Modal>
   );
 }
 
 function TransferForm({ fromBox, boxes, onClose, onSaved }: { fromBox: number; boxes: any[]; onClose: () => void; onSaved: () => void }) {
-  const { profile, isBoss } = useAuth();
+  const { profile, can } = useAuth();
   const [f, setF] = useState({ from: fromBox, to: fromBox === 3 ? 1 : 3, date: today(), amount: "", note: "" });
   const [err, setErr] = useState<string | null>(null);
   async function save() {
@@ -177,20 +186,21 @@ function TransferForm({ fromBox, boxes, onClose, onSaved }: { fromBox: number; b
     <Modal title="تحويل بين الصناديق" onClose={onClose}>
       <ErrorBox msg={err} />
       <div className="form">
-        <Field label="من"><select value={f.from} disabled={!isBoss} onChange={(e) => setF({ ...f, from: Number(e.target.value) })}>{opts}</select></Field>
+        <Field label="من"><select value={f.from} disabled={!can("cash.all_boxes")} onChange={(e) => setF({ ...f, from: Number(e.target.value) })}>{opts}</select></Field>
         <Field label="إلى"><select value={f.to} onChange={(e) => setF({ ...f, to: Number(e.target.value) })}>{opts}</select></Field>
         <Field label="التاريخ"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
-        <Field label="المبلغ"><input className="num" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} autoFocus /></Field>
+        <Field label="المبلغ"><input className="num" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} autoFocus /></Field>
         <Field label="ملاحظة (مع من أُرسلت؟)"><input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
       </div>
       <p className="small muted">يُخصم المبلغ من الصندوق المرسِل فورًا، ويُضاف إلى الصندوق المستقبِل بعد تأكيد «تم الاستلام».</p>
-      <div className="row"><button className="btn" onClick={save}>إرسال</button></div>
+      <div className="row"><Btn onClick={save}>إرسال</Btn></div>
     </Modal>
   );
 }
 
 function CountForm({ box, onClose, onSaved }: { box: any; onClose: () => void; onSaved: () => void }) {
-  const { profile } = useAuth();
+  const { profile, settings } = useAuth();
+  const tol = Math.max(Number(settings.cash_count_tolerance) || 0, 0.01);
   const [n, setN] = useState<Record<number, string>>({});
   const [date, setDate] = useState(today());
   const [note, setNote] = useState("");
@@ -200,7 +210,7 @@ function CountForm({ box, onClose, onSaved }: { box: any; onClose: () => void; o
   async function save() {
     try {
       const den = Object.fromEntries(DENOMS.map((d) => [d, num(n[d])]));
-      must(await sb.from("cash_counts").upsert({ box_id: box.id, count_date: date, denominations: den, total, note: note || null, created_by: profile?.user_id }, { onConflict: "box_id,count_date" }));
+      must(await sb.from("cash_counts").insert({ box_id: box.id, count_date: date, denominations: den, total, note: note || null, created_by: profile?.user_id }));
       toast("تم حفظ الجرد ✓"); onSaved();
     } catch (e) { setErr((e as Error).message); }
   }
@@ -215,12 +225,12 @@ function CountForm({ box, onClose, onSaved }: { box: any; onClose: () => void; o
           </Field>
         ))}
       </div>
-      <div className={`alert ${Math.abs(diff) < 0.01 ? "ok" : "warn"}`} style={{ marginTop: 12 }}>
+      <div className={`alert ${Math.abs(diff) < tol ? "ok" : "warn"}`} style={{ marginTop: 12 }}>
         المبلغ المجرود: <b className="ltr">{money(total)}</b> — الرصيد في البرنامج: <b className="ltr">{money(box.balance)}</b> —
-        {Math.abs(diff) < 0.01 ? " الصندوق مطابق ✓" : <> الفرق: <b className="ltr">{money(diff)}</b></>}
+        {Math.abs(diff) < tol ? " الصندوق مطابق ✓" : <> الفرق: <b className="ltr">{money(diff)}</b></>}
       </div>
       <Field label="ملاحظة"><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-      <div className="row" style={{ marginTop: 12 }}><button className="btn" onClick={save}>حفظ الجرد</button></div>
+      <div className="row" style={{ marginTop: 12 }}><Btn onClick={save}>حفظ الجرد</Btn></div>
     </Modal>
   );
 }

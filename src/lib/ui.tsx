@@ -1,21 +1,24 @@
 import { Icon } from "./icons";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const seq = useRef(0);
   const run = useCallback(async () => {
+    const my = ++seq.current;           // only the latest request may write its result
     setLoading(true); setError(null);
-    try { setData(await fn()); } catch (e) { setError((e as Error).message); }
-    setLoading(false);
+    try { const r = await fn(); if (my === seq.current) setData(r); }
+    catch (e) { if (my === seq.current) setError((e as Error).message); }
+    if (my === seq.current) setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  useEffect(() => { run(); }, [run]);
+  useEffect(() => { run(); return () => { seq.current++; }; }, [run]);
   return { data, error, loading, reload: run, setData };
 }
 
-const NAV_TITLES = new Set(["الرئيسية", "القوائم", "الزبائن", "الديون", "الصناديق", "الإعدادات", "العمال", "ملاحظات الاستيراد", "استيراد البيانات"]);
+const NAV_TITLES = new Set(["الرئيسية", "القوائم", "الزبائن", "الديون", "الصناديق", "الإعدادات", "العمال", "ملاحظات الاستيراد", "استيراد البيانات", "الحوالات", "الرحلات"]);
 
 export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
@@ -58,8 +61,8 @@ export function Empty({ children }: { children: ReactNode }) { return <div class
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
-    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-label={title}>
+    <div className="modal-bg">
+      <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h3>{title}</h3>
           <button className="icon-btn" onClick={onClose} aria-label="إغلاق"><Icon name="x" size="sm" /></button>
@@ -87,4 +90,21 @@ export function toast(msg: string, tone: "ok" | "bad" = "ok") {
   el.textContent = msg; el.className = `show ${tone}`;
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => { el!.className = ""; }, 3200);
+}
+
+/** a button that disables itself while its async action runs (no double submit) */
+export function Btn({ onClick, children, className = "btn", disabled, style, title }:
+  { onClick: () => unknown; children: ReactNode; className?: string; disabled?: boolean; style?: React.CSSProperties; title?: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button className={className} style={style} title={title} disabled={disabled || busy}
+      onClick={async () => { if (busy) return; setBusy(true); try { await onClick(); } finally { setBusy(false); } }}>
+      {busy ? <><span className="spinner sm" /> {children}</> : children}
+    </button>
+  );
+}
+
+/** run an action and show its error as a toast */
+export async function attempt(fn: () => Promise<unknown>, ok?: string) {
+  try { await fn(); if (ok) toast(ok); return true; } catch (e) { toast((e as Error).message, "bad"); return false; }
 }

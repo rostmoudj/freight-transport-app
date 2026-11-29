@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./lib/auth";
 import { ROLES } from "./lib/fmt";
@@ -6,36 +6,35 @@ import { Icon, type IconName } from "./lib/icons";
 import { Loading } from "./lib/ui";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
-import Manifests from "./pages/Manifests";
-import ManifestEdit from "./pages/ManifestEdit";
-import Clients from "./pages/Clients";
-import ClientDetail from "./pages/ClientDetail";
-import Debts from "./pages/Debts";
-import Cash from "./pages/Cash";
-import Transfers from "./pages/Transfers";
-import Trips from "./pages/Trips";
-import Employees from "./pages/Employees";
-import Settings from "./pages/Settings";
-import ImportPage from "./pages/Import";
-import Issues from "./pages/Issues";
+const Manifests = lazy(() => import("./pages/Manifests"));
+const ManifestEdit = lazy(() => import("./pages/ManifestEdit"));
+const Clients = lazy(() => import("./pages/Clients"));
+const ClientDetail = lazy(() => import("./pages/ClientDetail"));
+const Debts = lazy(() => import("./pages/Debts"));
+const Cash = lazy(() => import("./pages/Cash"));
+const Transfers = lazy(() => import("./pages/Transfers"));
+const Trips = lazy(() => import("./pages/Trips"));
+const Employees = lazy(() => import("./pages/Employees"));
+const Settings = lazy(() => import("./pages/Settings"));
+const ImportPage = lazy(() => import("./pages/Import"));
+const Issues = lazy(() => import("./pages/Issues"));
 import WhatsNew, { APP_VERSION } from "./pages/WhatsNew";
 
-type Item = { to: string; label: string; ico: IconName; roles?: string[] };
-const OPS = ["admin", "manager", "agent", "viewer"];
+type Item = { to: string; label: string; ico: IconName; perm?: string | string[]; admin?: boolean };
 const NAV: Item[] = [
   { to: "/", label: "الرئيسية", ico: "home" },
-  { to: "/manifests", label: "القوائم", ico: "list", roles: OPS },
-  { to: "/clients", label: "الزبائن", ico: "users", roles: OPS },
-  { to: "/debts", label: "الديون", ico: "clock", roles: OPS },
-  { to: "/cash", label: "الصناديق", ico: "wallet", roles: OPS },
-  { to: "/transfers", label: "الحوالات", ico: "swap", roles: OPS },
-  { to: "/trips", label: "الرحلات", ico: "truck" },
-  { to: "/employees", label: "العمال", ico: "worker", roles: ["admin", "manager"] },
+  { to: "/manifests", label: "القوائم", ico: "list", perm: "manifests.view" },
+  { to: "/clients", label: "الزبائن", ico: "users", perm: "clients.view" },
+  { to: "/debts", label: "الديون", ico: "clock", perm: "debts.view" },
+  { to: "/cash", label: "الصناديق", ico: "wallet", perm: "cash.view" },
+  { to: "/transfers", label: "الحوالات", ico: "swap", perm: "transfers.view" },
+  { to: "/trips", label: "الرحلات", ico: "truck", perm: ["trips.view_all", "trips.own"] },
+  { to: "/employees", label: "العمال", ico: "worker", perm: "employees.view" },
 ];
 const ADMIN: Item[] = [
-  { to: "/issues", label: "ملاحظات الاستيراد", ico: "alert", roles: ["admin", "manager"] },
-  { to: "/import", label: "استيراد البيانات", ico: "upload", roles: ["admin"] },
-  { to: "/settings", label: "الإعدادات", ico: "sliders", roles: ["admin", "manager"] },
+  { to: "/issues", label: "ملاحظات الاستيراد", ico: "alert", perm: "issues.view" },
+  { to: "/import", label: "استيراد البيانات", ico: "upload", admin: true },
+  { to: "/settings", label: "الإعدادات", ico: "sliders", perm: ["settings.edit", "employees.edit"] },
 ];
 const BOTTOM = ["/", "/manifests", "/clients", "/cash", "/trips"];
 
@@ -58,14 +57,15 @@ function useCardLabels(ref: React.RefObject<HTMLElement>, key: string) {
       });
     };
     apply();
-    const mo = new MutationObserver(apply);
+    let raf = 0;   // batch bursts of DOM changes (typing in a search box) into one pass per frame
+    const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; apply(); }); });
     mo.observe(el, { childList: true, subtree: true });
-    return () => mo.disconnect();
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); };
   }, [ref, key]);
 }
 
 export default function App() {
-  const { session, profile, loading, signOut } = useAuth();
+  const { session, profile, loading, loadError, can: has, reload, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   const mainRef = useRef<HTMLElement>(null);
@@ -74,6 +74,14 @@ export default function App() {
 
   if (loading) return <div style={{ padding: 40 }}><Loading /></div>;
   if (!session) return <Login />;
+  if (loadError)
+    return (
+      <div className="login"><div className="login-art"><h2>Trans Speed</h2></div><div className="login-form"><form onSubmit={(e) => e.preventDefault()}>
+        <h1>تعذّر الاتصال</h1>
+        <p className="muted">{loadError}</p>
+        <button className="btn" onClick={reload}>إعادة المحاولة</button>
+      </form></div></div>
+    );
   if (!profile || !profile.is_active)
     return (
       <div className="login"><div className="login-art"><h2>Trans Speed</h2></div><div className="login-form"><form onSubmit={(e) => e.preventDefault()}>
@@ -83,7 +91,8 @@ export default function App() {
       </form></div></div>
     );
 
-  const can = (i: Item) => !i.roles || i.roles.includes(profile.role);
+  const can = (i: Item) => i.admin ? profile.role === "admin"
+    : !i.perm || (Array.isArray(i.perm) ? i.perm.some(has) : has(i.perm));
   const nav = NAV.filter(can), admin = ADMIN.filter(can);
   const initials = profile.full_name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
   const current = [...NAV, ...ADMIN].find((i) => (i.to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(i.to)));
@@ -126,6 +135,8 @@ export default function App() {
         </div>
         <main ref={mainRef}>
           <WhatsNew />
+          <Suspense fallback={<Loading />}>
+          {current && !can(current) ? <div className="alert bad">ليست لديك صلاحية لفتح هذه الصفحة.</div> : (
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/manifests" element={<Manifests />} />
@@ -141,7 +152,8 @@ export default function App() {
             <Route path="/import" element={<ImportPage />} />
             <Route path="/issues" element={<Issues />} />
             <Route path="*" element={<Navigate to="/" />} />
-          </Routes>
+          </Routes>)}
+          </Suspense>
         </main>
         <nav className="bottom-nav">
           {nav.filter((i) => BOTTOM.includes(i.to)).map((i) => (

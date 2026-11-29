@@ -2,14 +2,14 @@ import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { dmy, money, norm } from "../lib/fmt";
+import { dmy, money, norm, num } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
-import { Badge, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
+import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 export default function Clients() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
-  const { isStaff } = useAuth();
+  const { can } = useAuth();
   const accountOnly = sp.get("account") === "1";
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
@@ -29,7 +29,7 @@ export default function Clients() {
   const credit = rows.filter((c: any) => c.balance < 0).reduce((s: number, c: any) => s + Number(c.balance), 0);
 
   return (
-    <Page title="الزبائن" actions={isStaff && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> زبون</button>}>
+    <Page title="الزبائن" actions={can("clients.edit") && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> زبون</button>}>
       <div className="toolbar">
         <div className="seg">
           <button className={accountOnly ? "on" : ""} onClick={() => setSp({ account: "1" })}>زبائن بالحساب</button>
@@ -76,7 +76,7 @@ export function ClientForm({ client, onClose, onSaved }: { client?: any; onClose
   async function save() {
     try {
       const row = { name: f.name.trim(), phone: f.phone || null, phone2: f.phone2 || null, city: f.city || null,
-        has_account: !!f.has_account, opening_balance: Number(f.opening_balance) || 0, notes: f.notes || null, norm_name: norm(f.name) };
+        has_account: !!f.has_account, opening_balance: num(f.opening_balance), notes: f.notes || null, norm_name: norm(f.name) };
       if (!row.name) throw new Error("الاسم مطلوب");
       const r = client
         ? must(await sb.from("clients").update(row).eq("id", client.id).select("id").single())
@@ -89,18 +89,18 @@ export function ClientForm({ client, onClose, onSaved }: { client?: any; onClose
       <ErrorBox msg={err} />
       <div className="form">
         <Field label="الاسم الكامل"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="الهاتف"><input className="num" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-        <Field label="هاتف ثاني"><input className="num" value={f.phone2 ?? ""} onChange={(e) => setF({ ...f, phone2: e.target.value })} /></Field>
+        <Field label="الهاتف"><input className="num" inputMode="tel" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+        <Field label="هاتف ثانٍ"><input className="num" inputMode="tel" value={f.phone2 ?? ""} onChange={(e) => setF({ ...f, phone2: e.target.value })} /></Field>
         <Field label="المدينة"><input value={f.city ?? ""} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
-        <Field label="رصيد 2025 (SOLDE)" hint="موجب = عليه، سالب = له"><input className="num" value={f.opening_balance} onChange={(e) => setF({ ...f, opening_balance: e.target.value })} /></Field>
-        <Field label="زبون بالحساب (BON TRANSPORT)">
+        <Field label="رصيد 2025" hint="موجب = عليه، سالب = له"><input className="num" inputMode="decimal" value={f.opening_balance} onChange={(e) => setF({ ...f, opening_balance: e.target.value })} /></Field>
+        <Field label="زبون بالحساب (بوصل نقل)">
           <select value={f.has_account ? "1" : "0"} onChange={(e) => setF({ ...f, has_account: e.target.value === "1" })}>
             <option value="1">نعم</option><option value="0">لا</option>
           </select>
         </Field>
         <Field label="ملاحظات"><input value={f.notes ?? ""} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
       </div>
-      <div className="row" style={{ marginTop: 14 }}><button className="btn" onClick={save}>حفظ</button></div>
+      <div className="row" style={{ marginTop: 14 }}><Btn onClick={save}>حفظ</Btn></div>
     </Modal>
   );
 }

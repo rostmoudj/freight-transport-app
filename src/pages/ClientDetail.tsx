@@ -1,10 +1,10 @@
 import { Icon } from "../lib/icons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { dmy, money, norm, num, PAY_MODES, today } from "../lib/fmt";
-import { must, sb } from "../lib/supabase";
-import { Badge, Card, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
+import { fetchAll, must, sb } from "../lib/supabase";
+import { attempt, Badge, Btn, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 import { ClientForm } from "./Clients";
 
 const KINDS: Record<string, string> = { charge: "عليه", payment: "دفعة", adjustment: "تسوية", advance: "سلفة", purchase: "شراء منه" };
@@ -12,7 +12,8 @@ const KINDS: Record<string, string> = { charge: "عليه", payment: "دفعة",
 export default function ClientDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { isStaff, profile } = useAuth();
+  const { can } = useAuth();
+  const canDel = can("ledger.delete");
   const [tab, setTab] = useState<"ledger" | "items">("ledger");
   const [entry, setEntry] = useState<null | "payment" | "charge">(null);
   const [edit, setEdit] = useState(false);
@@ -21,11 +22,11 @@ export default function ClientDetail() {
   const { data, loading, error, reload } = useAsync(async () => {
     const [c, bal, led, items] = await Promise.all([
       sb.from("clients").select("*").eq("id", id!).single(),
-      sb.from("v_client_balances").select("*").eq("id", id!).single(),
-      sb.from("client_ledger").select("*").eq("client_id", id!).order("entry_date").order("created_at"),
-      sb.from("manifest_items").select("*, manifests(number, manifest_date, from_depot, to_depot)").eq("client_id", id!).order("created_at", { ascending: false }).limit(300),
+      sb.from("v_client_balances").select("*").eq("id", id!).maybeSingle(),
+      fetchAll(() => sb.from("client_ledger").select("*").eq("client_id", id!).order("entry_date").order("created_at").order("id")),
+      fetchAll(() => sb.from("manifest_items").select("*, manifests(number, manifest_date, from_depot, to_depot)").eq("client_id", id!).order("created_at", { ascending: false }).order("id")),
     ]);
-    return { c: must(c), bal: bal.data, led: must(led), items: must(items) };
+    return { c: must(c), bal: must(bal), led, items };
   }, [id]);
 
   if (loading) return <Loading />;
@@ -34,12 +35,12 @@ export default function ClientDetail() {
   let run = Number(c.opening_balance);
 
   return (
-    <Page title={c.name} actions={isStaff && <>
-      <button className="btn green" onClick={() => setEntry("payment")}><Icon name="plus" size="sm" /> دفعة</button>
-      <button className="btn ghost" onClick={() => setEntry("charge")}><Icon name="plus" size="sm" /> قيد مدين</button>
-      <button className="btn ghost" onClick={() => setEdit(true)}>تعديل</button>
-      {profile?.role === "admin" && <button className="btn ghost" onClick={() => setMerge(true)}>دمج مع زبون آخر</button>}
-      <button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /></button>
+    <Page title={c.name} actions={<>
+      {can("ledger.payment") && <button className="btn green" onClick={() => setEntry("payment")}><Icon name="plus" size="sm" /> دفعة</button>}
+      {can("ledger.payment") && <button className="btn ghost" onClick={() => setEntry("charge")}><Icon name="plus" size="sm" /> قيد مدين</button>}
+      {can("clients.edit") && <button className="btn ghost" onClick={() => setEdit(true)}>تعديل</button>}
+      {can("clients.merge") && <button className="btn ghost" onClick={() => setMerge(true)}>دمج مع زبون آخر</button>}
+      <button className="btn ghost" onClick={() => window.print()} aria-label="طباعة" title="طباعة"><Icon name="print" size="sm" /></button>
     </>}>
       <div className="print-only"><h2>Trans Speed — كشف حساب: {c.name}</h2><p className="ltr">{dmy(today())}</p></div>
       <div className="grid c4" style={{ marginBottom: 14 }}>
@@ -58,9 +59,9 @@ export default function ClientDetail() {
       {tab === "ledger" ? (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>التاريخ</th><th>النوع</th><th>التعيين</th><th>الكمية</th><th>الرقم</th><th className="num">المبلغ</th><th className="num">الرصيد</th>{profile?.role === "admin" && <th className="no-print" />}</tr></thead>
+            <thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>الكمية</th><th>رقم الوصل</th><th className="num">المبلغ</th><th className="num">الرصيد</th>{canDel && <th className="no-print" />}</tr></thead>
             <tbody>
-              <tr><td colSpan={5}><b>رصيد 2025</b></td><td className="num">{money(c.opening_balance)}</td><td className="num">{money(run)}</td>{profile?.role === "admin" && <td className="no-print" />}</tr>
+              <tr><td colSpan={5}><b>رصيد 2025</b></td><td className="num">{money(c.opening_balance)}</td><td className="num">{money(run)}</td>{canDel && <td className="no-print" />}</tr>
               {led.map((l: any) => {
                 run += Number(l.amount);
                 return (
@@ -70,16 +71,16 @@ export default function ClientDetail() {
                     <td>{l.description}</td><td>{l.qty_text}</td><td className="ltr">{l.ref}</td>
                     <td className={`num ${l.amount < 0 ? "pos" : ""}`}>{money(l.amount)}</td>
                     <td className="num"><b>{money(run)}</b></td>
-                    {profile?.role === "admin" && <td className="no-print">
-                      <button className="icon-btn" title="حذف" onClick={async () => {
-                        if (!confirm("حذف هذه العملية؟")) return;
-                        must(await sb.from("client_ledger").delete().eq("id", l.id)); reload();
+                    {canDel && <td className="no-print">
+                      <button className="icon-btn" title="حذف" aria-label="حذف العملية" onClick={async () => {
+                        if (!confirm("حذف هذه العملية؟ تُحذف معها حركة الصندوق المرتبطة بها إن وُجدت.")) return;
+                        if (await attempt(async () => must(await sb.from("client_ledger").delete().eq("id", l.id)), "تم الحذف ✓")) reload();
                       }}><Icon name="x" size="sm" /></button></td>}
                   </tr>
                 );
               })}
             </tbody>
-            <tfoot><tr><td colSpan={6}>الرصيد النهائي</td><td className="num">{money(run)}</td>{profile?.role === "admin" && <td className="no-print" />}</tr></tfoot>
+            <tfoot><tr><td colSpan={6}>الرصيد النهائي</td><td className="num">{money(run)}</td>{canDel && <td className="no-print" />}</tr></tfoot>
           </table>
         </div>
       ) : (
@@ -107,24 +108,17 @@ export default function ClientDetail() {
 }
 
 function EntryForm({ clientId, kind, onClose, onSaved }: { clientId: string; kind: "payment" | "charge"; onClose: () => void; onSaved: () => void }) {
-  const { profile, isBoss } = useAuth();
+  const { profile, can } = useAuth();
   const [f, setF] = useState({ date: today(), amount: "", desc: kind === "payment" ? "دفعة" : "", ref: "", qty: "", box: profile?.depot_id ?? 1, toBox: true });
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     try {
       const a = num(f.amount);
       if (!a) throw new Error("المبلغ مطلوب");
-      const amount = kind === "payment" ? -Math.abs(a) : Math.abs(a);
-      const r = must(await sb.from("client_ledger").insert({
-        client_id: clientId, entry_date: f.date, kind, description: f.desc || null, ref: f.ref || null, qty_text: f.qty || null,
-        amount, depot_id: profile?.depot_id ?? null, created_by: profile?.user_id,
-      }).select("id").single());
-      if (kind === "payment" && f.toBox) {
-        must(await sb.from("cash_movements").insert({
-          box_id: Number(f.box), move_date: f.date, direction: "in", category: "client_payment", amount: Math.abs(a),
-          description: f.desc, ref_table: "client_ledger", ref_id: r.id, created_by: profile?.user_id,
-        }));
-      }
+      must(await sb.rpc("client_entry", {
+        p_client: clientId, p_kind: kind, p_date: f.date, p_amount: Math.abs(a), p_desc: f.desc, p_ref: f.ref, p_qty: f.qty,
+        p_box: kind === "payment" && f.toBox ? Number(f.box) : null,
+      }));
       toast("تم التسجيل ✓"); onSaved();
     } catch (e) { setErr((e as Error).message); }
   }
@@ -134,8 +128,8 @@ function EntryForm({ clientId, kind, onClose, onSaved }: { clientId: string; kin
       <div className="form">
         <Field label="التاريخ"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
         <Field label="المبلغ"><input className="num" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} autoFocus /></Field>
-        <Field label="التعيين"><input value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></Field>
-        <Field label="الرقم (البون)"><input className="num" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} /></Field>
+        <Field label="البيان"><input value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></Field>
+        <Field label="رقم الوصل"><input className="num" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} /></Field>
         {kind === "charge" && <Field label="الكمية"><input value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></Field>}
         {kind === "payment" && (<>
           <Field label="يُضاف إلى الصندوق">
@@ -144,13 +138,13 @@ function EntryForm({ clientId, kind, onClose, onSaved }: { clientId: string; kin
             </select>
           </Field>
           {f.toBox && <Field label="الصندوق">
-            <select value={f.box} onChange={(e) => setF({ ...f, box: Number(e.target.value) })} disabled={!isBoss}>
+            <select value={f.box} onChange={(e) => setF({ ...f, box: Number(e.target.value) })} disabled={!can("cash.all_boxes") && !!profile?.depot_id}>
               <option value={1}>صندوق القرارة</option><option value={2}>صندوق الجزائر</option><option value={3}>الصندوق العام</option>
             </select>
           </Field>}
         </>)}
       </div>
-      <div className="row" style={{ marginTop: 14 }}><button className="btn" onClick={save}>حفظ</button></div>
+      <div className="row" style={{ marginTop: 14 }}><Btn onClick={save}>حفظ</Btn></div>
     </Modal>
   );
 }
@@ -159,22 +153,20 @@ function MergeForm({ client, onClose, onDone }: { client: any; onClose: () => vo
   const [q, setQ] = useState("");
   const [list, setList] = useState<any[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const seq = useRef(0);
   async function search(v: string) {
     setQ(v);
+    const my = ++seq.current;
     if (v.length < 2) return setList([]);
     const r = await sb.from("clients").select("id,name,phone").ilike("norm_name", `%${norm(v)}%`).neq("id", client.id).limit(20);
+    if (my !== seq.current) return;           // a newer search is running
+    if (r.error) return setErr(r.error.message);
     setList(r.data ?? []);
   }
   async function doMerge(to: any) {
     if (!confirm(`ستُنقل جميع طرود وحسابات «${client.name}» إلى «${to.name}» ثم يُحذف «${client.name}». هل تريد المتابعة؟`)) return;
     try {
-      must(await sb.from("manifest_items").update({ client_id: to.id }).eq("client_id", client.id));
-      must(await sb.from("client_ledger").update({ client_id: to.id }).eq("client_id", client.id));
-      if (Number(client.opening_balance)) {
-        const t = must(await sb.from("clients").select("opening_balance").eq("id", to.id).single());
-        must(await sb.from("clients").update({ opening_balance: Number(t.opening_balance) + Number(client.opening_balance) }).eq("id", to.id));
-      }
-      must(await sb.from("clients").delete().eq("id", client.id));
+      must(await sb.rpc("merge_clients", { p_from: client.id, p_to: to.id }));
       toast("تم الدمج ✓"); onDone(to.id);
     } catch (e) { setErr((e as Error).message); }
   }

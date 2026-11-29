@@ -12,7 +12,7 @@ const STATUS: Record<string, [string, string]> = {
 
 export default function Manifests() {
   const nav = useNavigate();
-  const { isStaff } = useAuth();
+  const { can } = useAuth();
   const [dir, setDir] = useState<"all" | "1" | "2">("all");
   const [month, setMonth] = useState(thisMonth());
   const [q, setQ] = useState("");
@@ -30,7 +30,7 @@ export default function Manifests() {
   const sum = rows.reduce((s: number, m: any) => s + Number(m.total), 0);
 
   return (
-    <Page title="القوائم" actions={isStaff && <Link className="btn" to="/manifests/new"><Icon name="plus" size="sm" /> قائمة جديدة</Link>}>
+    <Page title="القوائم" actions={can("manifests.create") && <Link className="btn" to="/manifests/new"><Icon name="plus" size="sm" /> قائمة جديدة</Link>}>
       <div className="toolbar">
         <div className="seg">
           {([["all", "الكل"], ["1", "القرارة ← الجزائر"], ["2", "الجزائر ← القرارة"]] as const).map(([k, l]) => (

@@ -27,16 +27,26 @@ Deno.serve(async (req) => {
 
   // ---------- first admin -------------------------------------------------
   if (action === "bootstrap") {
-    const { count } = await admin.from("profiles").select("*", { count: "exact", head: true });
-    if ((count ?? 0) > 0) return json({ error: "الحساب الأول موجود مسبقًا" }, 403);
     const { phone, pin, full_name } = body;
     if (!okPhone(phone) || !okPin(pin) || !full_name) return json({ error: "رقم الهاتف (10 أرقام) والرمز (6 أرقام) والاسم حقول مطلوبة" }, 400);
+    // fail closed: any doubt (error, existing profile, setup flag) → refuse
+    const { count, error: ce } = await admin.from("profiles").select("*", { count: "exact", head: true });
+    if (ce || count === null || count > 0) return json({ error: "الحساب الأول موجود مسبقًا" }, 403);
+    const { data: flag, error: fe } = await admin.from("settings").select("value").eq("key", "bootstrap_done").maybeSingle();
+    if (fe || flag) return json({ error: "الحساب الأول موجود مسبقًا" }, 403);
+    // claim the one-time setup slot first; a second parallel call fails on the primary key
+    const { error: le } = await admin.from("settings").insert({ key: "bootstrap_done", value: true });
+    if (le) return json({ error: "الحساب الأول موجود مسبقًا" }, 403);
     const { data, error } = await admin.auth.admin.createUser({ email: emailOf(phone), password: pin, email_confirm: true });
-    if (error) return json({ error: error.message }, 400);
+    if (error) { await admin.from("settings").delete().eq("key", "bootstrap_done"); return json({ error: error.message }, 400); }
     const { error: e2 } = await admin.from("profiles").insert({
       user_id: data.user.id, full_name, phone: phone.replace(/\D/g, ""), role: "admin",
     });
-    if (e2) { await admin.auth.admin.deleteUser(data.user.id); return json({ error: e2.message }, 400); }
+    if (e2) {
+      await admin.auth.admin.deleteUser(data.user.id);
+      await admin.from("settings").delete().eq("key", "bootstrap_done");
+      return json({ error: e2.message }, 400);
+    }
     return json({ ok: true });
   }
 
@@ -61,8 +71,15 @@ Deno.serve(async (req) => {
     return json({ ok: true, user_id: data.user.id });
   }
 
+  const isUuid = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+  const activeAdmins = async () => {
+    const { count } = await admin.from("profiles").select("*", { count: "exact", head: true }).eq("role", "admin").eq("is_active", true);
+    return count ?? 0;
+  };
+
   if (action === "set_pin") {
     const { user_id, pin } = body;
+    if (!isUuid(user_id)) return json({ error: "مستخدم غير معروف" }, 400);
     if (!okPin(pin)) return json({ error: "يجب أن يتكون الرمز من 6 أرقام" }, 400);
     const { error } = await admin.auth.admin.updateUserById(user_id, { password: pin });
     return error ? json({ error: error.message }, 400) : json({ ok: true });
@@ -70,17 +87,28 @@ Deno.serve(async (req) => {
 
   if (action === "set_active") {
     const { user_id, active } = body;
+    if (!isUuid(user_id)) return json({ error: "مستخدم غير معروف" }, 400);
     if (user_id === who.user.id) return json({ error: "لا يمكنك إيقاف حسابك" }, 400);
+    const { error: be } = await admin.auth.admin.updateUserById(user_id, { ban_duration: active ? "none" : "876000h" });
+    if (be) return json({ error: be.message }, 400);
     const { error } = await admin.from("profiles").update({ is_active: !!active }).eq("user_id", user_id);
-    if (!error) await admin.auth.admin.updateUserById(user_id, { ban_duration: active ? "none" : "876000h" });
     return error ? json({ error: error.message }, 400) : json({ ok: true });
   }
 
   if (action === "update") {
-    const { user_id, full_name, role, depot_id, employee_id } = body;
-    const { error } = await admin.from("profiles")
-      .update({ full_name, role, depot_id: depot_id ?? null, employee_id: employee_id ?? null })
-      .eq("user_id", user_id);
+    const { user_id } = body;
+    if (!isUuid(user_id)) return json({ error: "مستخدم غير معروف" }, 400);
+    // only the fields that were actually sent are changed
+    const patch: Record<string, unknown> = {};
+    for (const k of ["full_name", "role", "depot_id", "employee_id"]) if (k in body) patch[k] = body[k] === "" ? null : body[k];
+    if ("role" in patch && !["admin", "manager", "agent", "driver", "viewer"].includes(String(patch.role))) return json({ error: "دور غير معروف" }, 400);
+    if ("full_name" in patch && !String(patch.full_name ?? "").trim()) return json({ error: "الاسم مطلوب" }, 400);
+    if ("role" in patch && patch.role !== "admin") {
+      const { data: cur } = await admin.from("profiles").select("role,is_active").eq("user_id", user_id).single();
+      if (cur?.role === "admin" && cur.is_active && (await activeAdmins()) <= 1)
+        return json({ error: "لا يمكن تغيير منصب آخر مدير عام" }, 400);
+    }
+    const { error } = await admin.from("profiles").update(patch).eq("user_id", user_id);
     return error ? json({ error: error.message }, 400) : json({ ok: true });
   }
 

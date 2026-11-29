@@ -70,7 +70,7 @@ export default function ImportPage() {
   return (
     <Page title="استيراد البيانات">
       <Card title="1. اختر ملف البيانات">
-        <p className="muted small">الملف الذي أعدّه Claude من ملفات Excel لسنة 2026 (بامتداد ‎.json). تُستورد البيانات كما هي في الملفات، وتظهر الأخطاء في صفحة «ملاحظات الاستيراد».</p>
+        <p className="muted small">ملف البيانات المُعدّ من ملفات Excel لسنة 2026 (بامتداد ‎.json). تُستورد البيانات كما هي في الملفات، وتظهر الأخطاء في صفحة «ملاحظات الاستيراد».</p>
         <input type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} disabled={busy} />
       </Card>
       <ErrorBox msg={err} />
