@@ -126,7 +126,7 @@ function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: () => vo
         <Stat label="الصافي للسائق" value={money(t.net_due)} tone="ok" sub={t.recorded_net !== null ? `في الملف: ${money(t.recorded_net)}` : undefined} />
       </div>
       {(t.adjustments ?? []).length > 0 && (
-        <div className="alert info small">سطور إضافية من الملف (محسوبة في الصافي): {t.adjustments.map((a: any, i: number) => <span key={i}>{i > 0 && " · "}{a.label}{a.amount !== null && <> (<span className="ltr">{money(a.amount)}</span>)</>}</span>)}</div>
+        <div className="alert info small">سطور إضافية من الملف: {t.adjustments.map((a: any, i: number) => <span key={i}>{i > 0 && " · "}{a.label}{a.amount !== null && <> (<span className="ltr">{money(a.amount)}</span>)</>}</span>)}</div>
       )}
       <table>
         <thead><tr><th>المصروف</th><th>المكان / الملاحظة</th><th className="num">المبلغ</th></tr></thead>
