@@ -1,0 +1,1 @@
+-- 0004: manifests carrier/commission, trips adjustments, employee_ledger (replaces employee_advances & wage_payments), v_employee_balances, clients.norm_name, import_runs (applied 2026-11-29)

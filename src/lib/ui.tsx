@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const run = useCallback(async () => {
+    setLoading(true); setError(null);
+    try { setData(await fn()); } catch (e) { setError((e as Error).message); }
+    setLoading(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  useEffect(() => { run(); }, [run]);
+  return { data, error, loading, reload: run, setData };
+}
+
+export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="page">
+      <header className="page-head">
+        <h1>{title}</h1>
+        <div className="page-actions">{actions}</div>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export function Card({ title, children, extra }: { title?: ReactNode; children: ReactNode; extra?: ReactNode }) {
+  return (
+    <div className="card">
+      {(title || extra) && <div className="card-head"><h3>{title}</h3>{extra}</div>}
+      {children}
+    </div>
+  );
+}
+
+export function Stat({ label, value, tone, sub }: { label: string; value: ReactNode; tone?: string; sub?: ReactNode }) {
+  return (
+    <div className={`stat ${tone ?? ""}`}>
+      <span className="stat-label">{label}</span>
+      <strong className="stat-value">{value}</strong>
+      {sub && <span className="stat-sub">{sub}</span>}
+    </div>
+  );
+}
+
+export function Badge({ tone, children }: { tone?: string; children: ReactNode }) {
+  return <span className={`badge ${tone ?? ""}`}>{children}</span>;
+}
+
+export function Loading() { return <div className="loading"><span className="spinner" /> جاري التحميل…</div>; }
+export function ErrorBox({ msg }: { msg: string | null }) { return msg ? <div className="alert bad">{msg}</div> : null; }
+export function Empty({ children }: { children: ReactNode }) { return <div className="empty">{children}</div>; }
+
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-label={title}>
+        <div className="modal-head">
+          <h3>{title}</h3>
+          <button className="icon-btn" onClick={onClose} aria-label="إغلاق">✕</button>
+        </div>
+        <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {children}
+      {hint && <small>{hint}</small>}
+    </label>
+  );
+}
+
+let toastTimer: number | undefined;
+export function toast(msg: string, tone: "ok" | "bad" = "ok") {
+  let el = document.getElementById("toast");
+  if (!el) { el = document.createElement("div"); el.id = "toast"; document.body.appendChild(el); }
+  el.textContent = msg; el.className = `show ${tone}`;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { el!.className = ""; }, 3200);
+}

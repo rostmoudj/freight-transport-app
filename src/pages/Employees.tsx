@@ -1,0 +1,110 @@
+import { useState } from "react";
+import { DEPOTS, dmy, money, num, today } from "../lib/fmt";
+import { must, sb } from "../lib/supabase";
+import { Badge, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
+
+const JOBS: Record<string, string> = { manager: "مسير", depot_agent: "عون مخزن", driver: "سائق", worker: "عامل", other: "أخرى" };
+const KINDS: Record<string, string> = { earned: "مستحق (خدم)", paid: "خلص", advance: "سلفة", repayment: "إرجاع سلفة", adjustment: "تسوية" };
+
+export default function Employees() {
+  const [open, setOpen] = useState<any>(null);
+  const [form, setForm] = useState<any>(null);
+  const { data, loading, error, reload } = useAsync(async () => must(await sb.from("v_employee_balances").select("*").order("full_name")), []);
+  const rows = data ?? [];
+  const owed = rows.reduce((s: number, e: any) => s + Math.max(0, Number(e.balance)), 0);
+  return (
+    <Page title="العمال" actions={<button className="btn" onClick={() => setForm({})}>+ عامل</button>}>
+      <div className="grid c3" style={{ marginBottom: 14 }}>
+        <Stat label="عدد العمال النشطين" value={rows.filter((e: any) => e.is_active).length} />
+        <Stat label="مجموع المستحق لهم" value={money(owed)} tone="warn" />
+        <Stat label="السائقين" value={rows.filter((e: any) => e.job === "driver").length} />
+      </div>
+      <ErrorBox msg={error} />
+      {loading ? <Loading /> : rows.length === 0 ? <Empty>ما كاين حتى عامل.</Empty> : (
+        <div className="table-wrap"><table>
+          <thead><tr><th>الإسم</th><th>الوظيفة</th><th>المخزن</th><th className="num">المستحق</th><th className="num">المدفوع</th><th className="num">الباقي له</th><th>الحالة</th></tr></thead>
+          <tbody>{rows.map((e: any) => (
+            <tr key={e.id} className="click" onClick={() => setOpen(e)}>
+              <td><b>{e.full_name}</b></td><td>{JOBS[e.job]}</td><td>{DEPOTS[e.depot_id] ?? "—"}</td>
+              <td className="num">{money(e.earned)}</td><td className="num">{money(e.paid)}</td>
+              <td className={`num ${e.balance > 0 ? "neg" : ""}`}><b>{money(e.balance)}</b></td>
+              <td>{e.is_active ? <Badge tone="ok">يخدم</Badge> : <Badge tone="muted">توقف</Badge>}</td>
+            </tr>))}</tbody>
+        </table></div>
+      )}
+      {open && <EmployeeLedger emp={open} onClose={() => setOpen(null)} onEdit={() => { setForm(open); setOpen(null); }} onChanged={reload} />}
+      {form && <EmployeeForm emp={form.id ? form : null} onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />}
+    </Page>
+  );
+}
+
+function EmployeeForm({ emp, onClose, onSaved }: { emp: any; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState<any>({ full_name: "", phone: "", job: "driver", depot_id: "", daily_wage: "", monthly_wage: "", is_active: true, notes: "" });
+  const [err, setErr] = useState<string | null>(null);
+  useAsync(async () => { if (emp) { const r = must(await sb.from("employees").select("*").eq("id", emp.id).single()); setF({ ...r, depot_id: r.depot_id ?? "", daily_wage: r.daily_wage ?? "", monthly_wage: r.monthly_wage ?? "" }); } return null; }, [emp?.id]);
+  async function save() {
+    try {
+      const row = { full_name: f.full_name, phone: f.phone || null, job: f.job, depot_id: f.depot_id ? Number(f.depot_id) : null,
+        daily_wage: f.daily_wage === "" ? null : num(f.daily_wage), monthly_wage: f.monthly_wage === "" ? null : num(f.monthly_wage), is_active: f.is_active, notes: f.notes || null };
+      if (!row.full_name) throw new Error("الإسم مطلوب");
+      must(emp ? await sb.from("employees").update(row).eq("id", emp.id) : await sb.from("employees").insert(row));
+      toast("تم ✓"); onSaved();
+    } catch (e) { setErr((e as Error).message); }
+  }
+  const s = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Modal title={emp ? "تعديل عامل" : "عامل جديد"} onClose={onClose}>
+      <ErrorBox msg={err} />
+      <div className="form">
+        <Field label="الإسم الكامل"><input value={f.full_name} onChange={s("full_name")} /></Field>
+        <Field label="الهاتف"><input className="num" value={f.phone ?? ""} onChange={s("phone")} /></Field>
+        <Field label="الوظيفة"><select value={f.job} onChange={s("job")}>{Object.entries(JOBS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="المخزن"><select value={f.depot_id} onChange={s("depot_id")}><option value="">—</option><option value={1}>القرارة</option><option value={2}>الجزائر</option></select></Field>
+        <Field label="الأجرة اليومية"><input className="num" value={f.daily_wage} onChange={s("daily_wage")} /></Field>
+        <Field label="الأجرة الشهرية"><input className="num" value={f.monthly_wage} onChange={s("monthly_wage")} /></Field>
+        <Field label="الحالة"><select value={f.is_active ? "1" : "0"} onChange={(e) => setF({ ...f, is_active: e.target.value === "1" })}><option value="1">يخدم</option><option value="0">توقف</option></select></Field>
+        <Field label="ملاحظات"><input value={f.notes ?? ""} onChange={s("notes")} /></Field>
+      </div>
+      <div className="row" style={{ marginTop: 14 }}><button className="btn" onClick={save}>حفظ</button></div>
+    </Modal>
+  );
+}
+
+function EmployeeLedger({ emp, onClose, onEdit, onChanged }: { emp: any; onClose: () => void; onEdit: () => void; onChanged: () => void }) {
+  const [f, setF] = useState({ kind: "earned", date: today(), amount: "", days: "", note: "", box: "3" });
+  const { data, reload } = useAsync(async () => must(await sb.from("employee_ledger").select("*").eq("employee_id", emp.id).order("entry_date")), [emp.id]);
+  let run = 0;
+  async function add() {
+    try {
+      const a = Math.abs(num(f.amount)); if (!a) return;
+      const signed = f.kind === "earned" || f.kind === "repayment" ? a : f.kind === "adjustment" ? num(f.amount) : -a;
+      must(await sb.from("employee_ledger").insert({ employee_id: emp.id, entry_date: f.date, kind: f.kind, amount: signed, days: f.days ? num(f.days) : null, note: f.note || null }));
+      if ((f.kind === "paid" || f.kind === "advance") && f.box) {
+        must(await sb.from("cash_movements").insert({ box_id: Number(f.box), move_date: f.date, direction: "out", category: f.kind === "paid" ? "wage" : "advance", amount: a, description: `${KINDS[f.kind]} — ${emp.full_name}` }));
+      }
+      setF({ ...f, amount: "", days: "", note: "" }); reload(); onChanged();
+    } catch (e) { toast((e as Error).message, "bad"); }
+  }
+  return (
+    <Modal title={`حساب ${emp.full_name}`} onClose={onClose} wide>
+      <div className="row" style={{ marginBottom: 10 }}><button className="btn sm ghost" onClick={onEdit}>تعديل المعلومات</button></div>
+      <table>
+        <thead><tr><th>التاريخ</th><th>النوع</th><th>الأيام</th><th>ملاحظة</th><th className="num">المبلغ</th><th className="num">الباقي له</th></tr></thead>
+        <tbody>{(data ?? []).map((l: any) => { run += Number(l.amount); return (
+          <tr key={l.id}><td className="ltr">{dmy(l.entry_date)}</td><td>{KINDS[l.kind]}</td><td className="num">{l.days ?? ""}</td><td>{l.note}</td>
+            <td className={`num ${l.amount < 0 ? "neg" : "pos"}`}>{money(l.amount)}</td><td className="num"><b>{money(run)}</b></td></tr>); })}
+        </tbody>
+      </table>
+      <div className="form" style={{ marginTop: 14, gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))" }}>
+        <Field label="النوع"><select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="التاريخ"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+        <Field label="المبلغ"><input className="num" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+        <Field label="عدد الأيام"><input className="num" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} /></Field>
+        {(f.kind === "paid" || f.kind === "advance") && <Field label="من صندوق"><select value={f.box} onChange={(e) => setF({ ...f, box: e.target.value })}>
+          <option value="1">القرارة</option><option value="2">الجزائر</option><option value="3">العام</option><option value="">بدون صندوق</option></select></Field>}
+        <Field label="ملاحظة"><input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+      </div>
+      <div className="row" style={{ marginTop: 10 }}><button className="btn" onClick={add}>إضافة</button></div>
+    </Modal>
+  );
+}

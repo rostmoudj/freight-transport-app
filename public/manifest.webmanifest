@@ -1,0 +1,3 @@
+{ "name": "Trans Speed · نقل البضائع حلوى", "short_name": "Trans Speed", "start_url": "/", "display": "standalone",
+  "dir": "rtl", "lang": "ar", "background_color": "#f4f7fa", "theme_color": "#0f5f8c",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
