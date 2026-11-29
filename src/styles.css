@@ -8,20 +8,20 @@
   --ok: #22804f; --ok-soft: #e1f2e8; --warn: #b86e05; --warn-soft: #fbecd2;
   --bad: #c03a26; --bad-soft: #f9e1dc; --info: #2563b8; --info-soft: #e1ebf8;
   --shadow: 0 1px 2px rgba(20,35,40,.06), 0 8px 24px -12px rgba(20,35,40,.18);
-  --f-display: "Readex Pro", "IBM Plex Sans Arabic", Tahoma, sans-serif;
-  --f-body: "IBM Plex Sans Arabic", Tahoma, "Segoe UI", sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --f-display: "Noto Kufi Arabic", Tahoma, sans-serif;
+  --f-body: "Noto Kufi Arabic", Tahoma, "Segoe UI", sans-serif;
+  --f-mono: "Noto Kufi Arabic", Tahoma, sans-serif; /* same font, tabular digits */
   --r-sm: 6px; --r: 9px; --r-lg: 14px;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--app); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; }
+html, body { margin: 0; background: var(--app); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.7; font-feature-settings: "tnum" 1; }
 a { color: var(--info); text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; line-height: 1.3; }
 .ico { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .ico.sm { width: 15px; height: 15px; } .ico.lg { width: 22px; height: 22px; } .ico.xl { width: 28px; height: 28px; }
-.num, td.num, .ltr { font-family: var(--f-mono); font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; letter-spacing: -.01em; }
+.num, td.num, .ltr { font-family: var(--f-mono); font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; letter-spacing: 0; font-weight: 500; }
 td.num, th.num { text-align: left; }
 
 /* ---------- shell ---------- */
@@ -74,7 +74,7 @@ main { padding: 20px 24px 40px; min-width: 0; flex: 1; }
 .stat-label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--road); }
 .stat.bad .stat-label::before { background: var(--bad); } .stat.ok .stat-label::before { background: var(--ok); }
 .stat.warn .stat-label::before { background: var(--signal); }
-.stat-value { font-family: var(--f-mono); font-size: 22px; font-weight: 600; letter-spacing: -.02em; direction: ltr; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-value { font-family: var(--f-mono); font-size: 22px; font-weight: 700; letter-spacing: 0; direction: ltr; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat.bad .stat-value { color: var(--bad); } .stat.ok .stat-value { color: var(--ok); }
 .stat-sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -137,7 +137,7 @@ td.neg, .neg { color: var(--bad); } td.pos, .pos { color: var(--ok); }
   transition: border-color .15s, box-shadow .15s; }
 .box-card:hover { border-color: var(--line-2); box-shadow: var(--shadow); }
 .box-card span { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
-.box-card strong { font-family: var(--f-mono); font-size: 22px; font-weight: 600; direction: ltr; text-align: right; }
+.box-card strong { font-family: var(--f-mono); font-size: 22px; font-weight: 700; direction: ltr; text-align: right; }
 .box-card small { font-size: 11.5px; color: var(--muted); }
 .box-card.sel { border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal-soft); }
 .box-card.total { background: var(--road); color: #fff; border-color: var(--road); cursor: default; }

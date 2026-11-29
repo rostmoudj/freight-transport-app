@@ -1,9 +1,18 @@
 import { useState } from "react";
 import { Modal } from "../lib/ui";
 
-export const APP_VERSION = "1.1.0";
+export const APP_VERSION = "1.2.0";
 
 const NOTES: { v: string; date: string; items: string[] }[] = [
+  {
+    v: "1.2.0",
+    date: "29/11/2026",
+    items: [
+      "خط عربي جديد: Noto Kufi Arabic، أوضح في الحروف والأرقام.",
+      "الأرقام والمبالغ بنفس الخط، مرتبة تحت بعضها في الجداول.",
+      "الخط راهو داخل التطبيق، يتحمل حتى إذا الإنترنت ضعيفة.",
+    ],
+  },
   {
     v: "1.1.0",
     date: "29/11/2026",
