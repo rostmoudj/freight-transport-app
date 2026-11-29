@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -34,11 +35,11 @@ export default function ClientDetail() {
 
   return (
     <Page title={c.name} actions={isStaff && <>
-      <button className="btn green" onClick={() => setEntry("payment")}>+ دفعة</button>
-      <button className="btn ghost" onClick={() => setEntry("charge")}>+ عملية عليه</button>
+      <button className="btn green" onClick={() => setEntry("payment")}><Icon name="plus" size="sm" /> دفعة</button>
+      <button className="btn ghost" onClick={() => setEntry("charge")}><Icon name="plus" size="sm" /> عملية عليه</button>
       <button className="btn ghost" onClick={() => setEdit(true)}>تعديل</button>
       {profile?.role === "admin" && <button className="btn ghost" onClick={() => setMerge(true)}>دمج مع زبون آخر</button>}
-      <button className="btn ghost" onClick={() => window.print()}>🖨️</button>
+      <button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /></button>
     </>}>
       <div className="print-only"><h2>Trans Speed — كشف حساب: {c.name}</h2><p className="ltr">{dmy(today())}</p></div>
       <div className="grid c4" style={{ marginBottom: 14 }}>
@@ -73,7 +74,7 @@ export default function ClientDetail() {
                       <button className="icon-btn" title="حذف" onClick={async () => {
                         if (!confirm("حذف هذه العملية؟")) return;
                         must(await sb.from("client_ledger").delete().eq("id", l.id)); reload();
-                      }}>✕</button></td>}
+                      }}><Icon name="x" size="sm" /></button></td>}
                   </tr>
                 );
               })}

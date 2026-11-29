@@ -1,3 +1,4 @@
+import { Icon } from "./icons";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -14,11 +15,13 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   return { data, error, loading, reload: run, setData };
 }
 
+const NAV_TITLES = new Set(["الرئيسية", "القوائم", "الزبائن", "الديون", "الصناديق", "الإعدادات", "العمال", "ملاحظات الاستيراد", "استيراد البيانات"]);
+
 export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
     <section className="page">
       <header className="page-head">
-        <h1>{title}</h1>
+        <h1 className={NAV_TITLES.has(title) ? "dup" : ""}>{title}</h1>
         <div className="page-actions">{actions}</div>
       </header>
       {children}
@@ -59,7 +62,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-label={title}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="إغلاق">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="إغلاق"><Icon name="x" size="sm" /></button>
         </div>
         <div className="modal-body">{children}</div>
       </div>

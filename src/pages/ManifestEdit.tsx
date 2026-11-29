@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -157,7 +158,7 @@ export default function ManifestEdit() {
     <Page
       title={isNew ? "قائمة جديدة" : `القائمة رقم ${head.number}`}
       actions={<>
-        {!isNew && <button className="btn ghost" onClick={() => window.print()}>🖨️ طباعة</button>}
+        {!isNew && <button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /> طباعة</button>}
         {!isNew && profile?.role === "admin" && <button className="btn ghost" onClick={remove}>حذف</button>}
         {!ro && <button className="btn" onClick={save} disabled={busy}>{busy ? "…" : "حفظ"}</button>}
       </>}
@@ -209,7 +210,7 @@ export default function ManifestEdit() {
       </div>
 
       <datalist id="clients">{clients.slice(0, 5000).map((c) => <option key={c.id} value={c.name} />)}</datalist>
-      <div className="table-wrap lines-table">
+      <div className="table-wrap lines-table keep">
         <table>
           <thead>
             <tr><th>#</th><th style={{ minWidth: 190 }}>الإسم</th><th>العدد</th><th style={{ minWidth: 150 }}>التفاصيل</th>
@@ -239,7 +240,7 @@ export default function ManifestEdit() {
                 <td style={{ textAlign: "center" }}><input type="checkbox" checked={l.delivered} disabled={ro} onChange={(e) => set(i, { delivered: e.target.checked })} style={{ width: 20, height: 20 }} /></td>
                 <td className="no-print">
                   {!ro && (l.client_name || l.amount) && (
-                    <button className="icon-btn" title="حذف السطر" onClick={() => { if (l.id) setRemoved((r) => [...r, l.id!]); setLines((ls) => ls.filter((_, k) => k !== i)); }}>✕</button>
+                    <button className="icon-btn" title="حذف السطر" onClick={() => { if (l.id) setRemoved((r) => [...r, l.id!]); setLines((ls) => ls.filter((_, k) => k !== i)); }}><Icon name="x" size="sm" /></button>
                   )}
                 </td>
               </tr>

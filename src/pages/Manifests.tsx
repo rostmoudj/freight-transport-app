@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -33,7 +34,7 @@ export default function Manifests() {
   const sum = rows.reduce((s: number, m: any) => s + Number(m.total), 0);
 
   return (
-    <Page title="القوائم" actions={isStaff && <Link className="btn" to="/manifests/new">+ قائمة جديدة</Link>}>
+    <Page title="القوائم" actions={isStaff && <Link className="btn" to="/manifests/new"><Icon name="plus" size="sm" /> قائمة جديدة</Link>}>
       <div className="toolbar">
         <div className="seg">
           {([["all", "الكل"], ["1", "القرارة ← الجزائر"], ["2", "الجزائر ← القرارة"]] as const).map(([k, l]) => (

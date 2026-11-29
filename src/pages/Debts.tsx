@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -21,7 +22,7 @@ export default function Debts() {
   const dest = (data ?? []).filter((r: any) => r.pay_mode === "destination").reduce((s: number, r: any) => s + Number(r.remaining), 0);
 
   return (
-    <Page title="الديون" actions={<button className="btn ghost" onClick={() => window.print()}>🖨️ طباعة</button>}>
+    <Page title="الديون" actions={<button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /> طباعة</button>}>
       <div className="grid c3" style={{ marginBottom: 14 }}>
         <Stat label="كوليات مرفوعة (دين)" value={money(unpaid)} tone="bad" />
         <Stat label="يدفع عند الوصول — لم يحصل" value={money(dest)} tone="warn" />

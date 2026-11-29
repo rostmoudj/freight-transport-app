@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { dmy, money, num, today } from "../lib/fmt";
@@ -22,7 +23,7 @@ export default function Trips() {
   const sum = (k: string) => rows.reduce((s: number, t: any) => s + Number(t[k] ?? 0), 0);
 
   return (
-    <Page title={profile?.role === "driver" ? "الرحلات تاعي" : "الرحلات ومصاريف السائقين"} actions={isStaff && <button className="btn" onClick={() => setAdding(true)}>+ رحلة</button>}>
+    <Page title={profile?.role === "driver" ? "الرحلات تاعي" : "الرحلات ومصاريف السائقين"} actions={isStaff && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> رحلة</button>}>
       <div className="grid c4" style={{ marginBottom: 14 }}>
         <Stat label="الكيلومترات" value={<span>{sum("km").toLocaleString("en-US")}</span>} />
         <Stat label="حساب الكيلومتراج" value={money(sum("km_amount"))} />
@@ -132,7 +133,7 @@ function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: () => vo
             {Object.entries(EXP).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <input className="num" placeholder="المبلغ" value={ex.amount} onChange={(e) => setEx({ ...ex, amount: e.target.value })} style={{ width: 110 }} />
           <input placeholder="المكان / ملاحظة" value={ex.place} onChange={(e) => setEx({ ...ex, place: e.target.value })} style={{ flex: 1 }} />
-          <button className="btn" onClick={addExp}>+ مصروف</button>
+          <button className="btn" onClick={addExp}><Icon name="plus" size="sm" /> مصروف</button>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
           <Field label="كلم الوصول"><input className="num" value={kmEnd} onChange={(e) => setKmEnd(e.target.value)} style={{ width: 150 }} /></Field>

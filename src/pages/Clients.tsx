@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -26,7 +27,7 @@ export default function Clients() {
   const credit = rows.filter((c: any) => c.balance < 0).reduce((s: number, c: any) => s + Number(c.balance), 0);
 
   return (
-    <Page title="الزبائن" actions={isStaff && <button className="btn" onClick={() => setAdding(true)}>+ زبون</button>}>
+    <Page title="الزبائن" actions={isStaff && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> زبون</button>}>
       <div className="toolbar">
         <div className="seg">
           <button className={accountOnly ? "on" : ""} onClick={() => setSp({ account: "1" })}>زبائن بالحساب</button>

@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useAuth } from "../lib/auth";
 import { DEPOTS, ROLES } from "../lib/fmt";
@@ -24,7 +25,7 @@ export default function Settings() {
     <Page title="الإعدادات">
       <ErrorBox msg={error} />
       <div className="grid c2">
-        <Card title="المستخدمين" extra={isAdmin && <button className="btn sm" onClick={() => setUserForm({})}>+ مستخدم</button>}>
+        <Card title="المستخدمين" extra={isAdmin && <button className="btn sm" onClick={() => setUserForm({})}><Icon name="plus" size="sm" /> مستخدم</button>}>
           <p className="small muted">كل مستخدم يدخل برقم هاتفه ورمز من 6 أرقام.</p>
           <table><tbody>
             {data!.users.map((u: any) => (

@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { dmy, money, route } from "../lib/fmt";
@@ -39,18 +40,18 @@ export default function Dashboard() {
   if (!data) return <ErrorBox msg={error} />;
 
   return (
-    <Page title="الرئيسية" actions={isStaff && <Link className="btn" to="/manifests/new">+ قائمة جديدة</Link>}>
+    <Page title="الرئيسية" actions={isStaff && <Link className="btn" to="/manifests/new"><Icon name="plus" size="sm" /> قائمة جديدة</Link>}>
       <ErrorBox msg={error} />
       {data.boxes.length > 0 && (
         <div className="boxes" style={{ marginBottom: 14 }}>
           {data.boxes.map((b: any) => (
             <div key={b.id} className={`box-card ${b.id === 2 ? "alg" : b.id === 3 ? "gen" : ""}`} onClick={() => nav(`/cash?box=${b.id}`)}>
-              <span>{b.name_ar}</span><strong>{money(b.balance)}</strong>
+              <span><Icon name="wallet" size="sm" />{b.name_ar}</span><strong>{money(b.balance)}</strong>
             </div>
           ))}
           {data.total && data.boxes.length === 3 && (
             <div className="box-card total">
-              <span>الرصيد الكلي</span><strong>{money(data.total.grand_total)}</strong>
+              <span><Icon name="wallet" size="sm" />الرصيد الكلي</span><strong>{money(data.total.grand_total)}</strong>
               {Number(data.total.in_transit) > 0 && <small>منها {money(data.total.in_transit)} في الطريق</small>}
             </div>
           )}

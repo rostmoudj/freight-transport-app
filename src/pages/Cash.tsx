@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -63,10 +64,10 @@ export default function Cash() {
 
   return (
     <Page title="الصناديق" actions={isStaff && <>
-      <button className="btn green" onClick={() => setModal("in")}>+ مدخول</button>
-      <button className="btn red" onClick={() => setModal("out")}>− مخروج</button>
-      <button className="btn ghost" onClick={() => setModal("transfer")}>🔁 تحويل لصندوق</button>
-      <button className="btn ghost" onClick={() => setModal("count")}>🧮 عدّ الصندوق</button>
+      <button className="btn green" onClick={() => setModal("in")}><Icon name="plus" size="sm" /> مدخول</button>
+      <button className="btn red" onClick={() => setModal("out")}><Icon name="minus" size="sm" /> مخروج</button>
+      <button className="btn ghost" onClick={() => setModal("transfer")}><Icon name="swap" size="sm" /> تحويل لصندوق</button>
+      <button className="btn ghost" onClick={() => setModal("count")}><Icon name="calc" size="sm" /> عدّ الصندوق</button>
     </>}>
       <ErrorBox msg={error} />
       <div className="boxes" style={{ marginBottom: 14 }}>
@@ -109,7 +110,7 @@ export default function Cash() {
                   <td className="num pos">{l.inn ? money(l.inn) : ""}</td><td className="num neg">{l.out ? money(l.out) : ""}</td>
                   {profile?.role === "admin" && <td>{l.kind === "m" && <button className="icon-btn" onClick={async () => {
                     if (!confirm("حذف هذه الحركة؟")) return; must(await sb.from("cash_movements").delete().eq("id", l.id)); reload(); mv.reload();
-                  }}>✕</button>}</td>}
+                  }}><Icon name="x" size="sm" /></button>}</td>}
                 </tr>
               ))}
             </tbody>

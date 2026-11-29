@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "../lib/icons";
 import { emailOf, sb, usersFn } from "../lib/supabase";
 import { Field } from "../lib/ui";
 
@@ -27,13 +28,17 @@ export default function Login() {
 
   return (
     <div className="login">
-      <form className="card" onSubmit={submit}>
-        <img src="/icon.svg" alt="" width={56} />
-        <h1>Trans Speed</h1>
-        <p className="muted" style={{ marginTop: 0 }}>نقل البضائع حلوى · القرارة ⇄ الجزائر</p>
-        {setup && <div className="alert info">أول دخول: أنشئ حساب المدير العام.</div>}
-        {err && <div className="alert bad">{err}</div>}
-        <div className="grid">
+      <div className="login-art">
+        <span className="mark" style={{ width: 52, height: 52, borderRadius: 14 }}><Icon name="truck" size="xl" /></span>
+        <h2>Trans Speed</h2>
+        <p>نقل البضائع حلوى — القرارة ⇄ الجزائر. القوائم، الزبائن، الديون والصناديق في مكان واحد.</p>
+        <div className="roadline" />
+      </div>
+      <div className="login-form">
+        <form onSubmit={submit}>
+          <h1>{setup ? "إنشاء حساب المدير" : "تسجيل الدخول"}</h1>
+          {setup && <div className="alert info">أول دخول: أنشئ حساب المدير العام.</div>}
+          {err && <div className="alert bad">{err}</div>}
           {setup && (
             <Field label="الاسم الكامل"><input value={name} onChange={(e) => setName(e.target.value)} required /></Field>
           )}
@@ -48,8 +53,8 @@ export default function Login() {
           <button className="btn" disabled={busy || phone.length !== 10 || pin.length !== 6}>
             {busy ? "…" : setup ? "إنشاء الحساب والدخول" : "دخول"}
           </button>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

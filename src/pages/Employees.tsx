@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { DEPOTS, dmy, money, num, today } from "../lib/fmt";
 import { must, sb } from "../lib/supabase";
@@ -13,7 +14,7 @@ export default function Employees() {
   const rows = data ?? [];
   const owed = rows.reduce((s: number, e: any) => s + Math.max(0, Number(e.balance)), 0);
   return (
-    <Page title="العمال" actions={<button className="btn" onClick={() => setForm({})}>+ عامل</button>}>
+    <Page title="العمال" actions={<button className="btn" onClick={() => setForm({})}><Icon name="plus" size="sm" /> عامل</button>}>
       <div className="grid c3" style={{ marginBottom: 14 }}>
         <Stat label="عدد العمال النشطين" value={rows.filter((e: any) => e.is_active).length} />
         <Stat label="مجموع المستحق لهم" value={money(owed)} tone="warn" />

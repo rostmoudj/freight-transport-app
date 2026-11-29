@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useAuth } from "../lib/auth";
 import { DEPOTS, dmy, money, norm, num, today } from "../lib/fmt";
@@ -21,7 +22,7 @@ export default function Transfers() {
   const comm = rows.reduce((s: number, t: any) => s + Number(t.commission), 0);
 
   return (
-    <Page title="الحوالات (تحويل الدراهم)" actions={isStaff && <button className="btn" onClick={() => setAdding(true)}>+ حوالة جديدة</button>}>
+    <Page title="الحوالات (تحويل الدراهم)" actions={isStaff && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> حوالة جديدة</button>}>
       <div className="grid c3" style={{ marginBottom: 14 }}>
         <Stat label="حوالات لم تُدفع بعد" value={money(pend)} tone="warn" />
         <Stat label="العمولات (حسب الفلتر)" value={money(comm)} tone="ok" />
