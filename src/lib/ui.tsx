@@ -18,7 +18,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   return { data, error, loading, reload: run, setData };
 }
 
-const NAV_TITLES = new Set(["الرئيسية", "القوائم", "الزبائن", "الديون", "الصناديق", "الإعدادات", "العمال", "ملاحظات الاستيراد", "استيراد البيانات", "الحوالات", "الرحلات"]);
+const NAV_TITLES = new Set(["الرئيسية", "القوائم", "الزبائن", "الديون", "الصناديق", "الإعدادات", "العمال", "ملاحظات الاستيراد", "استيراد البيانات", "الحوالات", "الرحلات", "حسابات السائقين"]);
 
 export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (

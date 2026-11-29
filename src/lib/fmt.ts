@@ -21,7 +21,7 @@ export const PAY_MODES: Record<string, { label: string; tone: string }> = {
   account: { label: "على الحساب", tone: "muted" },
   unpaid: { label: "آجل (دين)", tone: "bad" },
   free: { label: "دون مبلغ", tone: "muted" },
-  unknown: { label: "الدفع غير محدد", tone: "warn" },
+  unknown: { label: "آجل (دين)", tone: "bad" },
 };
 
 export const ROLES: Record<string, string> = {

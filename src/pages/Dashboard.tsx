@@ -46,7 +46,7 @@ export default function Dashboard() {
   if (!data) return <ErrorBox msg={error} />;
 
   return (
-    <Page title="الرئيسية" actions={can("manifests.create") && <Link className="btn" to="/manifests/new"><Icon name="plus" size="sm" /> قائمة جديدة</Link>}>
+    <Page title="الرئيسية" actions={can("manifests.create") && <Link className="btn" to="/manifests/new"><Icon name="plus" size="sm" /> رحلة جديدة</Link>}>
       <ErrorBox msg={error} />
       {data.boxes.length > 0 && (
         <div className="boxes" style={{ marginBottom: 14 }}>
@@ -64,13 +64,13 @@ export default function Dashboard() {
         </div>
       )}
       <div className="grid c3" style={{ marginBottom: 14 }}>
-        <Stat label="إيرادات النقل هذا الشهر" value={money(data.monthTotal)} sub={`عدد القوائم: ${data.monthCount}`} />
+        <Stat label="إيرادات النقل هذا الشهر" value={money(data.monthTotal)} sub={`عدد الرحلات: ${data.monthCount}`} />
         <Stat label="الديون غير المحصلة" value={money(data.debt)} tone="bad" sub={`عدد الطرود: ${data.debtCount}`} />
         <Stat label="أكبر رصيد لزبون بالحساب" value={data.topClients[0] ? money(data.topClients[0].balance) : "—"} tone="warn"
           sub={data.topClients[0]?.name} />
       </div>
       <div className="grid c2">
-        <Card title="آخر القوائم" extra={<Link to="/manifests" className="small">عرض الكل</Link>}>
+        <Card title="آخر الرحلات" extra={<Link to="/manifests" className="small">عرض الكل</Link>}>
           <div className="table-wrap" style={{ boxShadow: "none" }}>
             <table>
               <thead><tr><th>رقم</th><th>التاريخ</th><th>الاتجاه</th><th className="num">المجموع</th><th>غير مسلَّم</th></tr></thead>

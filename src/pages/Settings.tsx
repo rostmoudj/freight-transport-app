@@ -13,7 +13,7 @@ export default function Settings() {
   const isAdmin = profile?.role === "admin";
   const tabs: [Tab, string, boolean][] = [
     ["general", "معلومات الشركة", true],
-    ["manifests", "القوائم والزبائن", true],
+    ["manifests", "الرحلات والزبائن", true],
     ["trips", "الرحلات", true],
     ["cash", "الصناديق والحوالات", true],
     ["security", "الديون والأمان", true],
@@ -91,7 +91,7 @@ function GeneralSettings({ tab }: { tab: Tab }) {
         <Field label="أوقات العمل"><input {...co("hours")} /></Field>
       </div>}
       {tab === "manifests" && <div className="form">
-        <Field label="قفل القوائم بعد (يوم)" hint="0 = دون قفل. بعدها لا يعدّل القائمة إلا من يملك صلاحية «تعديل القوائم المقفلة»"><input {...n("manifest_lock_days", "numeric")} /></Field>
+        <Field label="قفل الرحلات بعد (يوم)" hint="0 = دون قفل. بعدها لا يعدّل الرحلة إلا من يملك صلاحية «تعديل الرحلات المقفلة»"><input {...n("manifest_lock_days", "numeric")} /></Field>
         <Field label="طريقة الدفع الافتراضية للسطر الجديد">
           <select disabled={ro} value={f.manifest_default_pay_mode} onChange={(e) => set("manifest_default_pay_mode", e.target.value)}>
             {Object.entries(PAY_MODES).filter(([k]) => k !== "unknown").map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}

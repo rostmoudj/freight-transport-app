@@ -24,7 +24,7 @@ export default function Trips() {
   const sum = (k: string) => rows.reduce((s: number, t: any) => s + Number(t[k] ?? 0), 0);
 
   return (
-    <Page title={!all ? "رحلاتي" : "الرحلات ومصاريف السائقين"} actions={can("trips.create") && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> رحلة</button>}>
+    <Page title={!all ? "رحلاتي" : "حسابات السائقين"} actions={can("trips.create") && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> رحلة</button>}>
       <div className="grid c4" style={{ marginBottom: 14 }}>
         <Stat label="الكيلومترات" value={<span>{sum("km").toLocaleString("en-US")}</span>} />
         <Stat label="مستحق المسافة" value={money(sum("km_amount"))} />
@@ -39,7 +39,7 @@ export default function Trips() {
         </div>
       )}
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد رحلات.</Empty> : (
+      {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد حسابات سائقين.</Empty> : (
         <div className="table-wrap"><table>
           <thead><tr><th>التاريخ</th><th>السائق</th><th>الشاحنة</th><th className="num">المسافة (كلم)</th><th className="num">سعر الكيلومتر</th>
             <th className="num">مستحق المسافة</th><th className="num">سلفة الطريق</th><th className="num">المصاريف</th><th className="num">المتبقي من الطريق</th><th className="num">الصافي</th><th>الحالة</th></tr></thead>
@@ -61,20 +61,21 @@ export default function Trips() {
   );
 }
 
-function TripForm({ drivers, onClose, onSaved }: { drivers: any[]; onClose: () => void; onSaved: () => void }) {
+export function TripForm({ drivers, onClose, onSaved, manifestId, preset }: { drivers: any[]; onClose: () => void; onSaved: () => void; manifestId?: string; preset?: any }) {
   const { profile, settings } = useAuth();
   const [vehicles, setVehicles] = useState<any[]>([]);
   useEffect(() => { sb.from("vehicles").select("*").eq("is_active", true).order("code").then((r) => setVehicles(r.data ?? [])); }, []);
   const rates: number[] = Array.isArray(settings.km_rates) && settings.km_rates.length ? settings.km_rates : [7.5, 8.5];
   const [f, setF] = useState<any>({ start_date: today(), driver_id: drivers[0]?.id ?? "", vehicle_id: "", route: settings.trip_default_route,
-    km_start: "", km_rate: String(settings.km_rate_default), road_advance: String(settings.trip_road_advance) });
+    km_start: "", km_rate: String(settings.km_rate_default), road_advance: String(settings.trip_road_advance),
+    ...Object.fromEntries(Object.entries(preset ?? {}).filter(([, v]) => v)) });
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     try {
       if (!f.driver_id) throw new Error("اختر السائق");
       if (num(f.road_advance) < 0 || num(f.km_start) < 0) throw new Error("لا تُقبل القيم السالبة");
       must(await sb.from("trips").insert({ start_date: f.start_date, driver_id: f.driver_id, vehicle_id: f.vehicle_id || null, route: f.route,
-        km_start: f.km_start === "" ? null : num(f.km_start), km_rate: num(f.km_rate), road_advance: num(f.road_advance), created_by: profile?.user_id }));
+        km_start: f.km_start === "" ? null : num(f.km_start), km_rate: num(f.km_rate), road_advance: num(f.road_advance), manifest_id: manifestId ?? null, created_by: profile?.user_id }));
       toast("تم ✓"); onSaved();
     } catch (e) { setErr((e as Error).message); }
   }
@@ -96,7 +97,7 @@ function TripForm({ drivers, onClose, onSaved }: { drivers: any[]; onClose: () =
   );
 }
 
-function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: () => void; onChanged: () => void }) {
+export function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: () => void; onChanged: () => void }) {
   const { can, profile } = useAuth();
   const isStaff = can("trips.edit");
   const canEdit = isStaff || (can("trips.own") && trip.driver_id === profile?.employee_id && trip.status === "open");

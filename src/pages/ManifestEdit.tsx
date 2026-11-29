@@ -2,9 +2,10 @@ import { Icon } from "../lib/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { dmy, money, norm, num, PAY_MODES, route, today } from "../lib/fmt";
+import { DEPOTS, dmy, money, norm, num, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
-import { Badge, ErrorBox, Field, Loading, Page, toast } from "../lib/ui";
+import { Card, Empty, ErrorBox, Field, Loading, Page, Stat, toast, useAsync } from "../lib/ui";
+import { TripDetail, TripForm } from "./Trips";
 
 type Line = {
   id?: string; line_no: number; client_id: string | null; client_name: string; phone: string;
@@ -100,8 +101,15 @@ export default function ManifestEdit() {
   }, [clients]);
   const datalist = useMemo(() => <datalist id="clients">{clients.map((c) => <option key={c.id} value={c.name} />)}</datalist>, [clients]);
 
+  const [dirty, setDirty] = useState(false);
+  const [tab, setTab] = useState<"lines" | "driver">("lines");
   const set = (i: number, patch: Partial<Line>) =>
     setLines((ls) => {
+      setDirty(true);
+      const prev = ls[i];
+      // a line already marked paid at the receiving depot keeps being fully paid when its price changes
+      if (patch.amount !== undefined && prev.pay_mode === "destination" && num(prev.paid_amount) > 0 && num(prev.paid_amount) >= num(prev.amount))
+        patch = { ...patch, paid_amount: patch.amount };
       const next = ls.map((l, k) => (k === i ? { ...l, ...patch } : l));
       if (patch.client_name !== undefined) {
         const c = byNorm.get(norm(patch.client_name));
@@ -125,7 +133,7 @@ export default function ManifestEdit() {
     if (busy) return;
     setBusy(true); setErr(null);
     try {
-      if (!head.number) throw new Error("رقم القائمة مطلوب");
+      if (!head.number) throw new Error("رقم الرحلة مطلوب");
       for (const l of filled) {
         if (num(l.amount) < 0) throw new Error(`السطر ${l.client_name || ""}: المبلغ لا يمكن أن يكون سالبًا`);
         if (num(l.paid_amount) > num(l.amount) && l.pay_mode !== "origin") throw new Error(`السطر ${l.client_name}: المدفوع أكبر من المبلغ`);
@@ -143,7 +151,7 @@ export default function ManifestEdit() {
         if (r.error && /duplicate key|unique/i.test(r.error.message)) {      // someone took this number meanwhile
           payload.number = await nextNumber(payload.from_depot);
           setHead((h: any) => ({ ...h, number: payload.number }));
-          toast(`الرقم كان مستعملًا، فأُعطيت القائمة الرقم ${payload.number}`);
+          toast(`الرقم كان مستعملًا، فأُعطيت الرحلة الرقم ${payload.number}`);
           r = await sb.from("manifests").insert({ ...payload, created_by: profile?.user_id }).select("id").single();
         }
         mid = must(r).id as string;
@@ -207,6 +215,9 @@ export default function ManifestEdit() {
         qty_text: x.r.qty_text, ref: `${payload.number}/${x.r.line_no}`, amount: x.r.amount, manifest_item_id: x.id, depot_id: payload.from_depot,
       }));
       if (ledger.length) must(await sb.from("client_ledger").insert(ledger));
+      // payments marked «خالص» reach the box of the depot where they were paid
+      must(await sb.rpc("sync_manifest_cash", { p_manifest: mid }));
+      setDirty(false);
       toast("تم الحفظ ✓");
       if (isNew) nav(`/manifests/${mid}`, { replace: true });
       else await loadManifest(mid);
@@ -215,76 +226,131 @@ export default function ManifestEdit() {
   }
 
   async function remove() {
-    if (!confirm("حذف القائمة وجميع طرودها؟ تُحذف معها القيود التي أنشأها التطبيق على حسابات الزبائن.")) return;
+    if (!confirm("حذف الرحلة وجميع طرودها؟ تُحذف معها القيود التي أنشأها التطبيق على حسابات الزبائن.")) return;
     try { must(await sb.from("manifests").delete().eq("id", id!)); toast("تم الحذف"); nav("/manifests"); }
     catch (e) { setErr((e as Error).message); }
   }
 
   if (loading) return <Loading />;
   const ro = !canWrite || locked;
+  const fromName = DEPOTS[Number(head.from_depot)] ?? "", toName = DEPOTS[Number(head.to_depot)] ?? "";
+  const paidFrom = (l: Line) => l.pay_mode === "origin";
+  const paidTo = (l: Line) => l.pay_mode === "destination" && num(l.amount) > 0 && num(l.paid_amount) >= num(l.amount);
+  const partTo = (l: Line) => l.pay_mode === "destination" && num(l.paid_amount) > 0 && !paidTo(l);
+  const toggleFrom = (i: number) => set(i, paidFrom(lines[i]) ? { pay_mode: "destination", paid_amount: "" } : { pay_mode: "origin", paid_amount: lines[i].amount });
+  const toggleTo = (i: number) => set(i, paidTo(lines[i]) ? { pay_mode: "destination", paid_amount: "" } : { pay_mode: "destination", paid_amount: lines[i].amount });
+  // the paper sheet always shows Guerrara then Algiers (blue / orange), whatever the direction
+  const F = Number(head.from_depot), T = Number(head.to_depot);
+  const paidAt = (l: Line, d: number) => (d === F ? paidFrom(l) : paidTo(l));
+  const partAt = (l: Line, d: number) => (d === T && partTo(l));
+  const toggleAt = (i: number, d: number) => (d === F ? toggleFrom(i) : toggleTo(i));
+  const other = (l: Line) => (["unpaid", "unknown", "account", "free"].includes(l.pay_mode) ? (l.pay_mode === "unknown" ? "unpaid" : l.pay_mode) : "");
+  const OtherSelect = ({ l, i }: { l: Line; i: number }) => (
+    <select className={`pay-other ${other(l) ? "on" : ""}`} aria-label="حالة أخرى للدفع" value={other(l)} disabled={ro}
+      onChange={(e) => set(i, e.target.value ? { pay_mode: e.target.value, paid_amount: "" } : { pay_mode: "destination", paid_amount: "" })}>
+      <option value="">يُدفع في أحد المخزنين</option><option value="unpaid">دين</option><option value="account">على الحساب</option><option value="free">دون مبلغ</option>
+    </select>);
+  const st = {
+    clients: filled.length,
+    delivered: filled.filter((l) => l.delivered).length,
+    inFrom: filled.filter(paidFrom).reduce((a, l) => a + num(l.amount), 0),
+    inTo: filled.filter((l) => l.pay_mode === "destination").reduce((a, l) => a + num(l.paid_amount), 0),
+    debt: filled.filter((l) => ["unpaid", "unknown", "destination"].includes(l.pay_mode)).reduce((a, l) => a + Math.max(num(l.amount) - num(l.paid_amount), 0), 0),
+    account: filled.filter((l) => l.pay_mode === "account").reduce((a, l) => a + num(l.amount), 0),
+  };
+  const stAt = (d: number) => (d === F ? st.inFrom : st.inTo);
+  const truck = vehicles.find((v) => v.id === head.vehicle_id)?.code;
+  const delLine = (i: number, l: Line) => { if (l.id) setRemoved((r) => [...r, l.id!]); setDirty(true); setLines((ls) => ls.filter((_, k) => k !== i)); };
 
   return (
     <Page
-      title={isNew ? "قائمة جديدة" : `القائمة رقم ${head.number}`}
+      title={isNew ? "رحلة جديدة" : `الرحلة رقم ${head.number}`}
       actions={<>
         {!isNew && <button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /> طباعة</button>}
         {!isNew && can("manifests.delete") && <button className="btn ghost" onClick={remove}>حذف</button>}
         {!ro && <button className="btn" onClick={save} disabled={busy}>{busy ? <><span className="spinner sm" /> جارٍ الحفظ</> : "حفظ"}</button>}
       </>}
     >
+      <div className="trip-head">
+        <span className="trip-no ltr">{head.number || "—"}</span>
+        <div>
+          <b>من {fromName} إلى {toName}</b>
+          <small>{truck ? <>الشاحنة <span className="ltr">{truck}</span> · </> : null}<span className="ltr">{dmy(head.manifest_date)}</span>
+            {head.kind === "public" && head.carrier_name ? ` · ناقل: ${head.carrier_name}` : ""}</small>
+        </div>
+      </div>
       <div className="print-only">
         <h2 style={{ margin: 0 }}>Trans Speed · نقل البضائع حلوى</h2>
-        <p>القائمة رقم <b className="ltr">{head.number}</b> — {dmy(head.manifest_date)} — {route(Number(head.from_depot), Number(head.to_depot))}
-          {head.vehicle_id && ` — ${vehicles.find((v) => v.id === head.vehicle_id)?.code ?? ""}`}</p>
+        <p>الرحلة رقم <b className="ltr">{head.number}</b> — {dmy(head.manifest_date)} — من {fromName} إلى {toName}
+          {truck && <> — <span className="ltr">{truck}</span></>}</p>
       </div>
       <ErrorBox msg={err} />
-      {locked && <div className="alert warn no-print">هذه القائمة مقفلة لأنها أقدم من {lockDays} يومًا. يمكن تعديلها لمن يملك صلاحية «تعديل القوائم المقفلة».</div>}
-      <div className="card no-print" style={{ marginBottom: 14 }}>
-        <fieldset disabled={ro} style={{ border: 0, padding: 0, margin: 0 }}>
+      {locked && <div className="alert warn no-print">هذه الرحلة مقفلة لأنها أقدم من {lockDays} يومًا. يمكن تعديلها لمن يملك صلاحية «تعديل الرحلات المقفلة».</div>}
+
+      <div className="trip-stats no-print">
+        <Stat label="الزبائن" value={st.clients} />
+        <Stat label="وُزِّعت" value={<>{st.delivered} <small className="muted">من {st.clients}</small></>} tone={st.delivered === st.clients && st.clients ? "ok" : "warn"} />
+        <Stat label="المجموع" value={money(total)} />
+        <Stat label="خالص في القرارة" value={money(stAt(1))} tone="info" />
+        <Stat label="خالص في الجزائر" value={money(stAt(2))} tone="orange" />
+        <Stat label="ديون الرحلة" value={money(st.debt)} tone={st.debt > 0 ? "bad" : "ok"} sub={st.account ? `على الحساب: ${money(st.account)}` : undefined} />
+      </div>
+
+      {!isNew && <div className="toolbar no-print"><div className="seg">
+        <button className={tab === "lines" ? "on" : ""} onClick={() => setTab("lines")}>الزبائن والسلع</button>
+        <button className={tab === "driver" ? "on" : ""} onClick={() => setTab("driver")}>حساب السائق</button>
+      </div></div>}
+
+      {tab === "driver" && !isNew ? <DriverTab manifestId={id!} head={head} drivers={drivers} /> : (<>
+      <details className="card no-print trip-info" open={isNew}>
+        <summary>معلومات الرحلة (الرقم، التاريخ، الاتجاه، الشاحنة، السائق)</summary>
+        <fieldset disabled={ro} style={{ border: 0, padding: 0, margin: "10px 0 0" }}>
           <div className="form" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-            <Field label="رقم القائمة"><input className="num" inputMode="numeric" value={head.number} onChange={(e) => setHead({ ...head, number: e.target.value.replace(/\D/g, "") })} /></Field>
-            <Field label="التاريخ"><input type="date" value={head.manifest_date} onChange={(e) => setHead({ ...head, manifest_date: e.target.value })} /></Field>
+            <Field label="رقم الرحلة"><input className="num" inputMode="numeric" value={head.number} onChange={(e) => { setDirty(true); setHead({ ...head, number: e.target.value.replace(/\D/g, "") }); }} /></Field>
+            <Field label="التاريخ"><input type="date" value={head.manifest_date} onChange={(e) => { setDirty(true); setHead({ ...head, manifest_date: e.target.value }); }} /></Field>
             <Field label="الاتجاه">
-              <select value={`${head.from_depot}-${head.to_depot}`} onChange={(e) => { const [f, t] = e.target.value.split("-"); setHead({ ...head, from_depot: Number(f), to_depot: Number(t) }); }}>
+              <select value={`${head.from_depot}-${head.to_depot}`} onChange={(e) => { const [f, t] = e.target.value.split("-"); setDirty(true); setHead({ ...head, from_depot: Number(f), to_depot: Number(t) }); }}>
                 <option value="1-2">من القرارة إلى الجزائر</option><option value="2-1">من الجزائر إلى القرارة</option>
               </select>
             </Field>
             <Field label="النوع">
-              <select value={head.kind} onChange={(e) => setHead({ ...head, kind: e.target.value })}>
-                <option value="regular">عادية (شاحنة الشركة)</option><option value="public">نقل عمومي</option><option value="course">رحلة خاصة</option>
+              <select value={head.kind} onChange={(e) => { setDirty(true); setHead({ ...head, kind: e.target.value }); }}>
+                <option value="regular">شاحنة الشركة</option><option value="public">نقل عمومي (ناقل خارجي)</option><option value="course">رحلة خاصة</option>
               </select>
             </Field>
             {head.kind === "public" ? (<>
-              <Field label="اسم الناقل"><input value={head.carrier_name} onChange={(e) => setHead({ ...head, carrier_name: e.target.value })} /></Field>
-              <Field label="نسبة العمولة بالمئة" hint="مثال: 25"><input className="num" inputMode="decimal" value={head.commission_rate} onChange={(e) => setHead({ ...head, commission_rate: e.target.value })} /></Field>
+              <Field label="اسم الناقل"><input value={head.carrier_name} onChange={(e) => { setDirty(true); setHead({ ...head, carrier_name: e.target.value }); }} /></Field>
+              <Field label="نسبة العمولة بالمئة" hint="مثال: 25"><input className="num" inputMode="decimal" value={head.commission_rate} onChange={(e) => { setDirty(true); setHead({ ...head, commission_rate: e.target.value }); }} /></Field>
             </>) : (<>
               <Field label="الشاحنة">
-                <select value={head.vehicle_id} onChange={(e) => setHead({ ...head, vehicle_id: e.target.value })}>
+                <select value={head.vehicle_id} onChange={(e) => { setDirty(true); setHead({ ...head, vehicle_id: e.target.value }); }}>
                   <option value="">—</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.code}</option>)}
                 </select>
               </Field>
               <Field label="السائق">
-                <select value={head.driver_id} onChange={(e) => setHead({ ...head, driver_id: e.target.value })}>
+                <select value={head.driver_id} onChange={(e) => { setDirty(true); setHead({ ...head, driver_id: e.target.value }); }}>
                   <option value="">—</option>{drivers.map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
                 </select>
               </Field>
             </>)}
-            <Field label="الحالة">
-              <select value={head.status} onChange={(e) => setHead({ ...head, status: e.target.value })}>
-                <option value="open">مفتوحة</option><option value="loaded">محملة</option><option value="arrived">وصلت</option><option value="closed">مغلقة</option>
+            <Field label="حالة الرحلة">
+              <select value={head.status} onChange={(e) => { setDirty(true); setHead({ ...head, status: e.target.value }); }}>
+                <option value="open">قيد التحضير</option><option value="loaded">محمَّلة</option><option value="arrived">وصلت</option><option value="closed">مغلقة</option>
               </select>
             </Field>
-            <Field label="ملاحظات"><input value={head.notes} onChange={(e) => setHead({ ...head, notes: e.target.value })} /></Field>
+            <Field label="ملاحظات"><input value={head.notes} onChange={(e) => { setDirty(true); setHead({ ...head, notes: e.target.value }); }} /></Field>
           </div>
         </fieldset>
-      </div>
+      </details>
 
       {datalist}
-      <div className="table-wrap lines-table keep">
+      {/* computer & tablet: the same columns as the paper sheet */}
+      <div className="table-wrap lines-table keep sheet">
         <table>
           <thead>
-            <tr><th>#</th><th style={{ minWidth: 190 }}>الاسم</th><th>العدد</th><th style={{ minWidth: 150 }}>التفاصيل</th>
-              <th className="num">المبلغ</th><th style={{ minWidth: 180 }}>الدفع</th><th>ملاحظة الدفع</th><th>الهاتف</th><th>سُلِّم</th><th className="no-print" /></tr>
+            <tr><th>الرقم</th><th style={{ minWidth: 180 }}>الإسم</th><th>العدد</th><th style={{ minWidth: 150 }}>التفاصيل</th>
+              <th className="c">الدفع في القرارة</th><th className="c">الدفع في الجزائر</th><th className="c">التوزيع</th>
+              <th className="num">المبلغ</th><th>الهاتف</th><th className="no-print" /></tr>
           </thead>
           <tbody>
             {lines.map((l, i) => (
@@ -292,42 +358,98 @@ export default function ManifestEdit() {
                 <td className="num muted">{i + 1}</td>
                 <td>
                   <input list="clients" aria-label={`اسم الزبون، السطر ${i + 1}`} value={l.client_name} disabled={ro} onChange={(e) => set(i, { client_name: e.target.value })} />
-                  {l.client_name && !l.client_id && <small className="muted">زبون جديد</small>}
+                  {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}
                 </td>
                 <td><input aria-label="العدد" value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} style={{ width: 70 }} /></td>
                 <td><input aria-label="التفاصيل" value={l.details} disabled={ro} onChange={(e) => set(i, { details: e.target.value })} /></td>
-                <td><input className="num" inputMode="decimal" aria-label="المبلغ" value={l.amount} disabled={ro} onChange={(e) => set(i, { amount: e.target.value })} style={{ width: 100 }} /></td>
-                <td>
-                  <select aria-label="طريقة الدفع" value={l.pay_mode} disabled={ro} onChange={(e) => set(i, { pay_mode: e.target.value })}>
-                    {Object.entries(PAY_MODES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-                  </select>
-                  {(l.pay_mode === "destination" || l.pay_mode === "unpaid") && (
-                    <input className="num" inputMode="decimal" aria-label="المبلغ المدفوع" placeholder="المدفوع" value={l.paid_amount} disabled={ro} onChange={(e) => set(i, { paid_amount: e.target.value })} style={{ marginTop: 4 }} />
-                  )}
-                </td>
-                <td><input aria-label="ملاحظة الدفع" value={l.pay_note} disabled={ro} onChange={(e) => set(i, { pay_note: e.target.value })} style={{ width: 110 }} /></td>
+                {[1, 2].map((d) => (
+                  <td key={d} className="c">
+                    {d === T && other(l) ? <OtherSelect l={l} i={i} /> : <>
+                      <button type="button" className={`pay-chip d${d} ${paidAt(l, d) ? "on" : partAt(l, d) ? "part" : ""}`} disabled={ro} onClick={() => toggleAt(i, d)}
+                        aria-pressed={paidAt(l, d)} aria-label={`خالص في ${DEPOTS[d]}`}>{paidAt(l, d) ? "خالص" : partAt(l, d) ? <span className="ltr">{money(l.paid_amount)}</span> : "—"}</button>
+                      {d === T && !paidFrom(l) && !paidTo(l) && !ro && <OtherSelect l={l} i={i} />}
+                    </>}
+                  </td>))}
+                <td className="c"><button type="button" className={`dlv-chip ${l.delivered ? "on" : ""}`} disabled={ro} onClick={() => set(i, { delivered: !l.delivered })}
+                  aria-pressed={l.delivered}>{l.delivered ? "وُزِّعت" : "لم تُوزَّع"}</button></td>
+                <td><input className="num amount" inputMode="decimal" aria-label="المبلغ" placeholder="عند التوزيع" value={l.amount} disabled={ro} onChange={(e) => set(i, { amount: e.target.value })} style={{ width: 110 }} /></td>
                 <td><input className="num" inputMode="tel" aria-label="الهاتف" value={l.phone} disabled={ro} onChange={(e) => set(i, { phone: e.target.value })} style={{ width: 120 }} /></td>
-                <td style={{ textAlign: "center" }}><input type="checkbox" aria-label="سُلِّم" checked={l.delivered} disabled={ro} onChange={(e) => set(i, { delivered: e.target.checked })} style={{ width: 20, height: 20 }} /></td>
                 <td className="no-print">
                   {!ro && (l.client_name || l.amount) && (
-                    <button className="icon-btn" title="حذف السطر" aria-label="حذف السطر" onClick={() => { if (l.id) setRemoved((r) => [...r, l.id!]); setLines((ls) => ls.filter((_, k) => k !== i)); }}><Icon name="x" size="sm" /></button>
+                    <button className="icon-btn" title="حذف السطر" aria-label="حذف السطر" onClick={() => delLine(i, l)}><Icon name="x" size="sm" /></button>
                   )}
                 </td>
               </tr>
             ))}
           </tbody>
           <tfoot>
-            <tr><td colSpan={4}>عدد الطرود: {filled.length}</td><td className="num">{money(total)}</td>
-              <td colSpan={5}>
-                {Object.entries(PAY_MODES).map(([k, v]) => {
-                  const s = filled.filter((l) => l.pay_mode === k).reduce((a, l) => a + num(l.amount), 0);
-                  return s ? <span key={k} style={{ marginInlineEnd: 10 }}><Badge tone={v.tone}>{v.label}: <span className="ltr">{money(s)}</span></Badge></span> : null;
-                })}
-                {commission !== null && <Badge tone="info">العمولة: <span className="ltr">{money(commission)}</span></Badge>}
-              </td></tr>
+            <tr><td colSpan={4}>عدد الزبائن: {filled.length}</td>
+              <td className="c"><span className="ltr">{money(stAt(1))}</span></td><td className="c"><span className="ltr">{money(stAt(2))}</span></td>
+              <td className="c">{st.delivered}/{st.clients}</td><td className="num">{money(total)}</td>
+              <td colSpan={2}>{commission !== null && <>العمولة: <span className="ltr">{money(commission)}</span></>}</td></tr>
           </tfoot>
         </table>
       </div>
+
+      {/* phone: one card per client */}
+      <div className="line-cards">
+        {lines.map((l, i) => (
+          <div key={l.id ?? `c${i}`} className={`line-card ${l.delivered ? "dlv" : ""}`}>
+            <div className="lc-top">
+              <span className="lc-no">{i + 1}</span>
+              <input list="clients" aria-label="اسم الزبون" placeholder="اسم الزبون" value={l.client_name} disabled={ro} onChange={(e) => set(i, { client_name: e.target.value })} />
+              {!ro && (l.client_name || l.amount) && <button className="icon-btn" aria-label="حذف السطر" onClick={() => delLine(i, l)}><Icon name="x" size="sm" /></button>}
+            </div>
+            {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}
+            <div className="lc-grid">
+              <label>العدد<input value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} /></label>
+              <label>المبلغ<input className="num amount" inputMode="decimal" placeholder="عند التوزيع" value={l.amount} disabled={ro} onChange={(e) => set(i, { amount: e.target.value })} /></label>
+              <label className="wide">التفاصيل<input value={l.details} disabled={ro} onChange={(e) => set(i, { details: e.target.value })} /></label>
+              <label className="wide">الهاتف<input className="num" inputMode="tel" value={l.phone} disabled={ro} onChange={(e) => set(i, { phone: e.target.value })} /></label>
+            </div>
+            <div className="lc-actions">
+              {[1, 2].map((d) => <button key={d} type="button" className={`pay-chip d${d} ${paidAt(l, d) ? "on" : partAt(l, d) ? "part" : ""}`} disabled={ro} onClick={() => toggleAt(i, d)}>خالص في {DEPOTS[d]}</button>)}
+              <OtherSelect l={l} i={i} />
+              <button type="button" className={`dlv-chip ${l.delivered ? "on" : ""}`} disabled={ro} onClick={() => set(i, { delivered: !l.delivered })}>{l.delivered ? "وُزِّعت ✓" : "لم تُوزَّع"}</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      </>)}
+
+      {!ro && dirty && tab === "lines" && (
+        <div className="save-bar no-print">
+          <span>توجد تغييرات غير محفوظة</span>
+          <button className="btn" onClick={save} disabled={busy}>{busy ? <><span className="spinner sm" /> جارٍ الحفظ</> : "حفظ"}</button>
+        </div>
+      )}
     </Page>
+  );
+}
+
+/** driver account of this trip (km, road advance, expenses, net) */
+function DriverTab({ manifestId, head, drivers }: { manifestId: string; head: any; drivers: any[] }) {
+  const { can } = useAuth();
+  const [open, setOpen] = useState<any>(null);
+  const [adding, setAdding] = useState(false);
+  const { data, loading, error, reload } = useAsync(async () => must(await sb.from("v_trips").select("*").eq("manifest_id", manifestId)), [manifestId]);
+  if (loading) return <Loading />;
+  const rows = (data ?? []) as any[];
+  return (
+    <Card title="حساب السائق في هذه الرحلة" extra={can("trips.create") && rows.length === 0 && <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> فتح حساب السائق</button>}>
+      <ErrorBox msg={error} />
+      {rows.length === 0 ? <Empty>لم يُفتح حساب للسائق في هذه الرحلة بعد.</Empty> : rows.map((t) => (
+        <div key={t.id} className="grid c4 click" onClick={() => setOpen(t)} style={{ marginBottom: 8 }}>
+          <Stat label="السائق" value={<span style={{ fontSize: 16 }}>{t.driver_name}</span>} sub={t.status === "done" ? "منتهية" : "جارية"} />
+          <Stat label="المسافة (كلم)" value={t.km != null ? Number(t.km).toLocaleString("en-US") : "—"} />
+          <Stat label="المتبقي من سلفة الطريق" value={money(t.road_left)} tone={t.road_left < 0 ? "bad" : "ok"} />
+          <Stat label="الصافي للسائق" value={money(t.net_due)} tone="ok" sub="اضغط للتفاصيل" />
+        </div>))}
+      {open && <TripDetail trip={open} onClose={() => setOpen(null)} onChanged={reload} />}
+      {adding && <TripForm drivers={drivers} manifestId={manifestId}
+        preset={{ start_date: head.manifest_date, driver_id: head.driver_id, vehicle_id: head.vehicle_id,
+          route: `من ${DEPOTS[Number(head.from_depot)]} إلى ${DEPOTS[Number(head.to_depot)]}` }}
+        onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
+    </Card>
   );
 }

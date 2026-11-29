@@ -3,12 +3,12 @@ export type Perm = { key: string; label: string; hint?: string };
 export type PermGroup = { title: string; perms: Perm[] };
 
 export const PERM_GROUPS: PermGroup[] = [
-  { title: "القوائم", perms: [
-    { key: "manifests.view", label: "الاطلاع على القوائم" },
-    { key: "manifests.create", label: "إنشاء قائمة جديدة" },
-    { key: "manifests.edit", label: "تعديل القوائم" },
-    { key: "manifests.edit_locked", label: "تعديل القوائم المقفلة", hint: "القوائم الأقدم من مدة القفل المحددة في الإعدادات" },
-    { key: "manifests.delete", label: "حذف القوائم" },
+  { title: "الرحلات (القوائم)", perms: [
+    { key: "manifests.view", label: "الاطلاع على الرحلات" },
+    { key: "manifests.create", label: "إنشاء رحلة جديدة" },
+    { key: "manifests.edit", label: "تعديل الرحلات: الأسعار والدفع والتوزيع" },
+    { key: "manifests.edit_locked", label: "تعديل الرحلات المقفلة", hint: "الرحلات الأقدم من مدة القفل المحددة في الإعدادات" },
+    { key: "manifests.delete", label: "حذف الرحلات" },
   ] },
   { title: "الزبائن والحسابات", perms: [
     { key: "clients.view", label: "الاطلاع على الزبائن وكشوف حساباتهم" },
@@ -37,12 +37,12 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "transfers.pay", label: "دفع الحوالة للمستفيد" },
     { key: "transfers.delete", label: "حذف الحوالات" },
   ] },
-  { title: "الرحلات", perms: [
-    { key: "trips.view_all", label: "الاطلاع على جميع الرحلات" },
-    { key: "trips.create", label: "إنشاء رحلة" },
-    { key: "trips.edit", label: "تعديل الرحلات وإنهاؤها ومصاريفها" },
-    { key: "trips.delete", label: "حذف الرحلات" },
-    { key: "trips.own", label: "السائق: رحلاته فقط (عداد الوصول والمصاريف)" },
+  { title: "حسابات السائقين", perms: [
+    { key: "trips.view_all", label: "الاطلاع على جميع حسابات السائقين" },
+    { key: "trips.create", label: "فتح حساب سائق لرحلة" },
+    { key: "trips.edit", label: "تعديل حسابات السائقين وإنهاؤها ومصاريفها" },
+    { key: "trips.delete", label: "حذف حسابات السائقين" },
+    { key: "trips.own", label: "السائق: حسابه فقط (عداد الوصول والمصاريف)" },
   ] },
   { title: "العمال", perms: [
     { key: "employees.view", label: "الاطلاع على العمال وأجورهم" },

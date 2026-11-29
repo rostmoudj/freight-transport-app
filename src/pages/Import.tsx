@@ -10,7 +10,7 @@ const ORDER = [
   "rent_payments", "load_products", "import_issues",
 ];
 const LABELS: Record<string, string> = {
-  vehicles: "الشاحنات", employees: "العمال", clients: "الزبائن", manifests: "القوائم", manifest_items: "الطرود",
+  vehicles: "الشاحنات", employees: "العمال", clients: "الزبائن", manifests: "الرحلات", manifest_items: "الطرود",
   client_ledger: "حسابات الزبائن", trips: "الرحلات", trip_expenses: "مصاريف الرحلات", employee_ledger: "حسابات العمال",
   money_transfers: "الحوالات", cash_movements: "حركات الصناديق", cash_counts: "جرد الصناديق", rent_payments: "الكراء",
   load_products: "منتجات اتفاقية الحمولة", import_issues: "ملاحظات الاستيراد",

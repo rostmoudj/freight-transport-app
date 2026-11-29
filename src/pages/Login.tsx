@@ -31,7 +31,7 @@ export default function Login() {
       <div className="login-art">
         <span className="mark" style={{ width: 52, height: 52, borderRadius: 14 }}><Icon name="truck" size="xl" /></span>
         <h2>Trans Speed</h2>
-        <p>نقل البضائع حلوى — القرارة ⇄ الجزائر. القوائم، الزبائن، الديون والصناديق في مكان واحد.</p>
+        <p>نقل البضائع حلوى — القرارة ⇄ الجزائر. الرحلات، الزبائن، الديون والصناديق في مكان واحد.</p>
         <div className="roadline" />
       </div>
       <div className="login-form">

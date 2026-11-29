@@ -53,7 +53,7 @@ export default function ClientDetail() {
       <div className="toolbar no-print">
         <div className="seg">
           <button className={tab === "ledger" ? "on" : ""} onClick={() => setTab("ledger")}>كشف الحساب</button>
-          <button className={tab === "items" ? "on" : ""} onClick={() => setTab("items")}>الطرود في القوائم</button>
+          <button className={tab === "items" ? "on" : ""} onClick={() => setTab("items")}>الطرود في الرحلات</button>
         </div>
       </div>
       {tab === "ledger" ? (
@@ -86,7 +86,7 @@ export default function ClientDetail() {
       ) : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>القائمة</th><th>التاريخ</th><th>العدد</th><th>التفاصيل</th><th className="num">المبلغ</th><th>الدفع</th><th>سُلِّم</th></tr></thead>
+            <thead><tr><th>الرحلة</th><th>التاريخ</th><th>العدد</th><th>التفاصيل</th><th className="num">المبلغ</th><th>الدفع</th><th>سُلِّم</th></tr></thead>
             <tbody>
               {items.map((i: any) => (
                 <tr key={i.id} className="click" onClick={() => nav(`/manifests/${i.manifest_id}`)}>

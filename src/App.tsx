@@ -23,12 +23,12 @@ import WhatsNew, { APP_VERSION } from "./pages/WhatsNew";
 type Item = { to: string; label: string; ico: IconName; perm?: string | string[]; admin?: boolean };
 const NAV: Item[] = [
   { to: "/", label: "الرئيسية", ico: "home" },
-  { to: "/manifests", label: "القوائم", ico: "list", perm: "manifests.view" },
+  { to: "/manifests", label: "الرحلات", ico: "truck", perm: "manifests.view" },
   { to: "/clients", label: "الزبائن", ico: "users", perm: "clients.view" },
   { to: "/debts", label: "الديون", ico: "clock", perm: "debts.view" },
   { to: "/cash", label: "الصناديق", ico: "wallet", perm: "cash.view" },
   { to: "/transfers", label: "الحوالات", ico: "swap", perm: "transfers.view" },
-  { to: "/trips", label: "الرحلات", ico: "truck", perm: ["trips.view_all", "trips.own"] },
+  { to: "/trips", label: "حسابات السائقين", ico: "list", perm: ["trips.view_all", "trips.own"] },
   { to: "/employees", label: "العمال", ico: "worker", perm: "employees.view" },
 ];
 const ADMIN: Item[] = [
@@ -106,11 +106,11 @@ export default function App() {
         </div>
         <nav className="nav">
           {nav.map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.to === "/"}><Icon name={i.ico} />{i.label}</NavLink>
+            <NavLink key={i.to} to={i.to} end={i.to === "/"} title={i.label}><Icon name={i.ico} /><span>{i.label}</span></NavLink>
           ))}
           {admin.length > 0 && <div className="grp">الإدارة</div>}
           {admin.map((i) => (
-            <NavLink key={i.to} to={i.to}><Icon name={i.ico} />{i.label}</NavLink>
+            <NavLink key={i.to} to={i.to} title={i.label}><Icon name={i.ico} /><span>{i.label}</span></NavLink>
           ))}
         </nav>
         <div className="me">
