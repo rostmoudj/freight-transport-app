@@ -83,7 +83,7 @@ function TripForm({ drivers, onClose, onSaved }: { drivers: any[]; onClose: () =
         <Field label="السائق"><select value={f.driver_id} onChange={s("driver_id")}>{drivers.map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}</select></Field>
         <Field label="الشاحنة"><select value={f.vehicle_id} onChange={s("vehicle_id")}><option value="">—</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.code}</option>)}</select></Field>
         <Field label="الطريق"><input value={f.route} onChange={s("route")} /></Field>
-        <Field label="كلم الانطلاق"><input className="num" value={f.km_start} onChange={s("km_start")} /></Field>
+        <Field label="عداد الانطلاق (كلم)"><input className="num" value={f.km_start} onChange={s("km_start")} /></Field>
         <Field label="سعر الكيلومتر"><select value={f.km_rate} onChange={s("km_rate")}><option>7.5</option><option>8.5</option></select></Field>
         <Field label="المبلغ المدفوع لمصاريف الطريق"><input className="num" value={f.road_advance} onChange={s("road_advance")} /></Field>
       </div>
@@ -112,7 +112,7 @@ function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: () => vo
   return (
     <Modal title={`رحلة ${t.driver_name} — ${dmy(t.start_date)}`} onClose={onClose} wide>
       <div className="grid c4" style={{ marginBottom: 12 }}>
-        <Stat label="كلم" value={t.km !== null && t.km !== undefined ? Number(t.km).toLocaleString("en-US") : "—"} sub={`${t.km_start ?? "?"} ← ${t.km_end ?? "?"}`} />
+        <Stat label="المسافة المقطوعة (كلم)" value={t.km !== null && t.km !== undefined ? Number(t.km).toLocaleString("en-US") : "—"} sub={`العداد: من ${t.km_start != null ? Number(t.km_start).toLocaleString("en-US") : "؟"} إلى ${t.km_end != null ? Number(t.km_end).toLocaleString("en-US") : "؟"}`} />
         <Stat label="مستحق المسافة" value={money(t.km_amount)} sub={`× ${t.km_rate}`} />
         <Stat label="المتبقي من مصاريف الطريق" value={money(t.road_left)} tone={t.road_left < 0 ? "bad" : "ok"} />
         <Stat label="الصافي للسائق" value={money(t.net_due)} tone="ok" sub={t.recorded_net !== null ? `في الملف: ${money(t.recorded_net)}` : undefined} />
@@ -136,7 +136,7 @@ function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: () => vo
           <button className="btn" onClick={addExp}><Icon name="plus" size="sm" /> مصروف</button>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
-          <Field label="كلم الوصول"><input className="num" value={kmEnd} onChange={(e) => setKmEnd(e.target.value)} style={{ width: 150 }} /></Field>
+          <Field label="عداد الوصول (كلم)"><input className="num" value={kmEnd} onChange={(e) => setKmEnd(e.target.value)} style={{ width: 150 }} /></Field>
           <button className="btn green" onClick={finish} style={{ alignSelf: "flex-end" }}>{isStaff ? "إنهاء الرحلة" : "حفظ عداد الوصول"}</button>
         </div>
       </>)}
