@@ -505,3 +505,10 @@ input { transition: border-color .15s, box-shadow .15s; }
 .track-foot { text-align: center; margin-top: 16px; }
 .track-info .due-tag { display: inline-flex; flex-direction: column; align-items: flex-end; border-radius: 10px; padding: 4px 10px; }
 .track-info .due-tag small { font-weight: 400; font-size: 11px; }
+
+/* ---- v2.4: price memory ---- */
+.amount.sug { color: #5b6b9a !important; background: #f4f6ff !important; border-style: dashed !important; font-style: italic; }
+.sug-hint, .price-warn { display: flex; align-items: center; gap: 3px; font-size: 11px; margin-top: 3px; white-space: nowrap; }
+.sug-hint { color: #5b6b9a; } .price-warn { color: #b45309; font-weight: 600; }
+.amt-cell { vertical-align: top; }
+.item-input { min-width: 130px; }

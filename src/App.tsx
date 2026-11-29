@@ -19,12 +19,14 @@ const Settings = lazy(() => import("./pages/Settings"));
 const ImportPage = lazy(() => import("./pages/Import"));
 const Issues = lazy(() => import("./pages/Issues"));
 const Track = lazy(() => import("./pages/Track"));
+const Prices = lazy(() => import("./pages/Prices"));
 import WhatsNew, { APP_VERSION } from "./pages/WhatsNew";
 
 type Item = { to: string; label: string; ico: IconName; color: string; perm?: string | string[]; admin?: boolean };
 const NAV: Item[] = [
   { to: "/", label: "الرئيسية", ico: "home", color: "#3b82f6" },
   { to: "/manifests", label: "الرحلات", ico: "truck", color: "#e9a21a", perm: "manifests.view" },
+  { to: "/prices", label: "قائمة الأسعار", ico: "coins", color: "#7c3aed", perm: ["manifests.view", "manifests.edit"] },
   { to: "/clients", label: "الزبائن", ico: "users", color: "#8b5cf6", perm: "clients.view" },
   { to: "/debts", label: "الديون", ico: "clock", color: "#e5484d", perm: "debts.view" },
   { to: "/cash", label: "الصناديق", ico: "wallet", color: "#22a06b", perm: "cash.view" },
@@ -169,6 +171,7 @@ export default function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/import" element={<ImportPage />} />
             <Route path="/issues" element={<Issues />} />
+            <Route path="/prices" element={<Prices />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>)}
           </Suspense>

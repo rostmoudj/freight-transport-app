@@ -8,11 +8,14 @@ import { Card, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsy
 import { FORMATS, printReceipts, printRoadSheet, type ReceiptFormat } from "../lib/print";
 import { TripDetail, TripForm } from "./Trips";
 import { ClientPicker } from "../lib/ClientPicker";
+import { PriceBook, itemKey, type PriceRow } from "../lib/prices";
 
 type Line = {
   id?: string; uid: string; line_no: number; client_id: string | null; client_name: string; phone: string;
   qty_text: string; details: string; amount: string; pay_mode: string; paid_amount: string;
   pay_note: string; delivered: boolean; code?: string | null;
+  /** amount filled from the price memory (replaced again if the item changes) */
+  sug?: "client" | "general" | null;
 };
 let uidSeq = 0;
 const blank = (n: number, mode = "origin"): Line => ({
@@ -47,6 +50,12 @@ export default function ManifestEdit() {
   const [drivers, setDrivers] = useState<any[]>([]);
   const [clients, setClients] = useState<{ id: string; name: string; phone: string | null; norm_name: string | null; has_account: boolean }[]>([]);
   const [loading, setLoading] = useState(true);
+  const book = useRef(new PriceBook());
+  const [bookVer, setBookVer] = useState(0);
+  const items = useMemo(() => book.current.items().map((r) => ({ id: r.item_key, name: r.item_label, phone: null, norm_name: r.item_key, has_account: false, price: Number(r.unit_price) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bookVer]);
+  const priceOf = useMemo(() => new Map(items.map((x) => [x.id, x.price])), [items]);
   const [err, setErr] = useState<string | null>(null);
   const [printing, setPrinting] = useState<{ kind: "receipts" | "road"; lines?: Line[] } | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "pending" | "saving" | "saved" | "error">("idle");
@@ -118,6 +127,9 @@ export default function ManifestEdit() {
           sb.rpc("staff_list"),
           fetchAll(() => sb.from("clients").select("id,name,phone,norm_name,has_account").eq("is_active", true).order("id")),
         ]);
+        // price memory (a failure here never blocks the trip)
+        fetchAll(() => sb.from("price_book").select("id,item_key,item_label,client_id,unit_price,uses,updated_at").order("id"))
+          .then((rows) => { book.current = new PriceBook(rows as PriceRow[]); setBookVer((v) => v + 1); }).catch(() => {});
         setVehicles(must(v)); setDrivers((must(d) as any[]).filter((e) => e.job === "driver" && e.is_active)); setClients(c as any);
         if (id !== "new") await loadManifest(id!);
         else setHeadRaw((h: any) => ({ ...h, number: "" }));
@@ -159,6 +171,19 @@ export default function ManifestEdit() {
         next[i].client_id = c?.id ?? null;
         if (c?.phone && !next[i].phone) next[i].phone = c.phone;
         if (c?.has_account && next[i].pay_mode === defMode && !next[i].amount) next[i].pay_mode = "account";
+      }
+      // price memory: the amount follows the item (and the client) until the user types a price himself
+      if (patch.amount !== undefined) next[i].sug = null;
+      else if (patch.details !== undefined || patch.qty_text !== undefined || patch.client_name !== undefined) {
+        const l = next[i];
+        if (!l.amount || l.sug) {
+          const f = book.current.find(l.details, l.client_id);
+          const amt = f ? String(Math.round(f.unit * (qtyOf(l.qty_text) || 1) * 100) / 100) : "";
+          if (f || l.sug) {
+            const fullyPaidTo = l.pay_mode === "destination" && num(l.paid_amount) > 0 && num(l.paid_amount) >= num(l.amount);
+            next[i] = { ...l, amount: amt, sug: f ? f.from : null, ...(fullyPaidTo ? { paid_amount: amt } : {}) };
+          }
+        }
       }
       if (i === next.length - 1 && (next[i].client_name || next[i].amount)) next.push(blank(next.length + 1, defMode));
       return next;
@@ -284,6 +309,9 @@ export default function ManifestEdit() {
       // payments marked «خالص» reach the box of the depot where they were paid
       must(await sb.rpc("sync_manifest_cash", { p_manifest: mid }));
 
+      // the prices just saved are the ones suggested next time
+      filled.forEach((l) => { if (num(l.amount) > 0 && l.details.trim() && l.pay_mode !== "free") book.current.learn(l.details, cid(l), num(l.amount) / Math.max(qtyOf(l.qty_text) || 1, 1)); });
+      setBookVer((v) => v + 1);
       // what is now in the database
       existing.forEach((x) => orig.current.set(x.id!, { ...x.o, ...x.row, id: x.id }));
       inserted.forEach((r: any) => orig.current.set(r.id, r));
@@ -385,6 +413,28 @@ export default function ManifestEdit() {
     setLinesRaw((ls) => ls.map((l) => (l.client_name.trim() || num(l.amount) ? { ...l, delivered: true } : l)));
     toast("عُلِّمت كل السلع موزَّعة — يمكنك التراجع");
   }
+  /** usual price shown when the typed one is far from it */
+  const usual = (l: Line) => {
+    if (l.sug || !num(l.amount)) return null;
+    const f = book.current.find(l.details, l.client_id);
+    if (!f) return null;
+    const exp = f.unit * (qtyOf(l.qty_text) || 1), a = num(l.amount);
+    return a > exp * 3 || a < exp / 3 ? exp : null;
+  };
+  const AmountBox = ({ l, i, w }: { l: Line; i: number; w?: number }) => {
+    const u = usual(l);
+    return (<>
+      <input className={`num amount ${l.sug ? "sug" : ""}`} inputMode="decimal" aria-label="المبلغ" placeholder="عند التوزيع" value={l.amount} disabled={ro}
+        title={l.sug ? "سعر مقترح من ذاكرة الأسعار — يمكنك تغييره" : undefined}
+        onChange={(e) => set(i, { amount: e.target.value })} style={w ? { width: w } : undefined} />
+      {l.sug && <small className="sug-hint"><Icon name="info" size="sm" /> {l.sug === "client" ? "سعر هذا الزبون" : "السعر المعتاد"}</small>}
+      {u !== null && <small className="price-warn"><Icon name="alert" size="sm" /> المعتاد <span className="ltr">{money(u)}</span></small>}
+    </>);
+  };
+  const ItemBox = ({ l, i, big }: { l: Line; i: number; big?: boolean }) => (
+    <ClientPicker clients={items} value={l.details} disabled={ro} big={big} ariaLabel="التفاصيل" placeholder="السلعة" className="item-input" keyOf={itemKey}
+      onChange={(v) => set(i, { details: v })} newText={null}
+      sub={(c) => priceOf.get(c.id) ? <small>آخر سعر للوحدة: <span className="ltr">{money(priceOf.get(c.id)!)}</span></small> : null} />);
   const delLine = (i: number, l: Line) => { remember(); if (l.id) setRemoved((r) => [...r, l.id!]); setLinesRaw((ls) => ls.filter((_, k) => k !== i)); };
 
   return (
@@ -493,7 +543,7 @@ export default function ManifestEdit() {
                   {l.code && <button type="button" className="parcel-code" title="طباعة وصل هذا الزبون" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span></button>}
                 </td>
                 <td><input aria-label="العدد" value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} style={{ width: 70 }} /></td>
-                <td><input aria-label="التفاصيل" value={l.details} disabled={ro} onChange={(e) => set(i, { details: e.target.value })} /></td>
+                <td>{ItemBox({ l, i })}</td>
                 {[1, 2].map((d) => (
                   <td key={d} className="c">
                     {d === T && other(l) ? <OtherSelect l={l} i={i} /> : <>
@@ -504,7 +554,7 @@ export default function ManifestEdit() {
                   </td>))}
                 <td className="c"><button type="button" className={`dlv-chip ${l.delivered ? "on" : ""}`} disabled={ro} onClick={() => set(i, { delivered: !l.delivered })}
                   aria-pressed={l.delivered}>{l.delivered ? "وُزِّعت" : "لم تُوزَّع"}</button></td>
-                <td><input className="num amount" inputMode="decimal" aria-label="المبلغ" placeholder="عند التوزيع" value={l.amount} disabled={ro} onChange={(e) => set(i, { amount: e.target.value })} style={{ width: 110 }} /></td>
+                <td className="amt-cell">{AmountBox({ l, i, w: 110 })}</td>
                 <td><input className="num" inputMode="tel" aria-label="الهاتف" value={phoneField(l.phone)} disabled={ro} onChange={(e) => set(i, { phone: phoneIn(e.target.value) })} style={{ width: 120 }} /></td>
                 <td className="no-print">
                   {!ro && (l.client_name || l.amount) && (
@@ -536,8 +586,8 @@ export default function ManifestEdit() {
             {l.code && <button type="button" className="parcel-code" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span> · طباعة الوصل</button>}
             <div className="lc-grid">
               <label>العدد<input value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} /></label>
-              <label>المبلغ<input className="num amount" inputMode="decimal" placeholder="عند التوزيع" value={l.amount} disabled={ro} onChange={(e) => set(i, { amount: e.target.value })} /></label>
-              <label className="wide">التفاصيل<input value={l.details} disabled={ro} onChange={(e) => set(i, { details: e.target.value })} /></label>
+              <label className="amt-cell">المبلغ{AmountBox({ l, i })}</label>
+              <label className="wide">التفاصيل{ItemBox({ l, i })}</label>
               <label className="wide">الهاتف<input className="num" inputMode="tel" value={phoneField(l.phone)} disabled={ro} onChange={(e) => set(i, { phone: phoneIn(e.target.value) })} /></label>
             </div>
             <div className="lc-actions">

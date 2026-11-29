@@ -9,6 +9,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "manifests.edit", label: "تعديل الرحلات: الأسعار والدفع والتوزيع" },
     { key: "manifests.edit_locked", label: "تعديل الرحلات المقفلة", hint: "الرحلات الأقدم من مدة القفل المحددة في الإعدادات" },
     { key: "manifests.delete", label: "حذف الرحلات" },
+    { key: "prices.edit", label: "تعديل قائمة الأسعار وحذف الأسعار", hint: "الأسعار تُحفظ وحدها من الرحلات؛ هذه الصلاحية لتصحيحها يدويًا" },
   ] },
   { title: "الزبائن والحسابات", perms: [
     { key: "clients.view", label: "الاطلاع على الزبائن وكشوف حساباتهم" },

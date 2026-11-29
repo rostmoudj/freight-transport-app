@@ -1,3 +1,4 @@
+import type React from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
@@ -18,28 +19,35 @@ function Mark({ text, q }: { text: string; q: string }) {
  * Searchable client box: type a few letters (any spelling of أ/ا, ة/ه, ى/ي), pick with mouse,
  * finger or ↑ ↓ Enter. Unknown names stay as typed and become a new client on save.
  */
-export function ClientPicker({ value, onChange, clients, disabled, placeholder, ariaLabel, big }: {
+export function ClientPicker({ value, onChange, clients, disabled, placeholder, ariaLabel, big, sub, newText, className, keyOf }: {
   value: string; onChange: (name: string) => void; clients: PickClient[]; disabled?: boolean;
   placeholder?: string; ariaLabel?: string; big?: boolean;
+  /** extra line under each name (default: the phone) */
+  sub?: (c: PickClient) => React.ReactNode;
+  /** text when nothing matches; null hides it */
+  newText?: ((v: string) => string) | null;
+  className?: string;
+  /** how a typed text is matched (default: Arabic spelling normalisation) */
+  keyOf?: (s: string) => string;
 }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const [pos, setPos] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
   const inp = useRef<HTMLInputElement>(null);
-  const q = norm(value).toLowerCase();
+  const q = keyOf ? keyOf(value) : norm(value).toLowerCase();
 
   const list = useMemo(() => {
     if (q.length < 1) return [];
     const starts: PickClient[] = [], has: PickClient[] = [];
     for (const c of clients) {
-      const n = (c.norm_name ?? norm(c.name)).toLowerCase();
+      const n = keyOf ? (c.norm_name ?? keyOf(c.name)) : (c.norm_name ?? norm(c.name)).toLowerCase();
       if (n.startsWith(q)) starts.push(c);
       else if (n.includes(q) || (c.phone ?? "").includes(value.replace(/\s/g, ""))) has.push(c);
       if (starts.length >= 8) break;
     }
     return [...starts, ...has].slice(0, 8);
   }, [q, clients, value]);
-  const exact = list.some((c) => (c.norm_name ?? norm(c.name)).toLowerCase() === q);
+  const exact = list.some((c) => (keyOf ? c.norm_name ?? keyOf(c.name) : (c.norm_name ?? norm(c.name)).toLowerCase()) === q);
 
   const place = () => {
     const r = inp.current?.getBoundingClientRect();
@@ -58,11 +66,11 @@ export function ClientPicker({ value, onChange, clients, disabled, placeholder, 
   useEffect(() => setHi(0), [q]);
 
   const pick = (c: PickClient) => { onChange(c.name); setOpen(false); };
-  const show = open && !disabled && q.length > 0 && (list.length > 0 || !exact);
+  const show = open && !disabled && q.length > 0 && (list.length > 0 || (!exact && newText !== null));
 
   return (
     <>
-      <input ref={inp} className={`client-input ${big ? "big" : ""}`} value={value} disabled={disabled} placeholder={placeholder}
+      <input ref={inp} className={`client-input ${big ? "big" : ""} ${className ?? ""}`} value={value} disabled={disabled} placeholder={placeholder}
         aria-label={ariaLabel} role="combobox" aria-expanded={show} aria-autocomplete="list" autoComplete="off"
         onChange={(e) => { onChange(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
@@ -83,14 +91,14 @@ export function ClientPicker({ value, onChange, clients, disabled, placeholder, 
               onMouseEnter={() => setHi(k)} onClick={() => pick(c)}>
               <span className="ac-av">{c.name.trim().slice(0, 1)}</span>
               <span className="ac-main">
-                <b><Mark text={c.name} q={q} /></b>
-                {c.phone && <small className="ltr">{phone(c.phone)}</small>}
+                <b>{keyOf ? c.name : <Mark text={c.name} q={q} />}</b>
+                {sub ? sub(c) : c.phone && <small className="ltr">{phone(c.phone)}</small>}
               </span>
               {c.has_account && <span className="ac-tag">بالحساب</span>}
             </button>
           ))}
-          {!exact && (
-            <div className="ac-new"><Icon name="userPlus" size="sm" /> زبون جديد: «{value.trim()}» — يُضاف عند الحفظ</div>
+          {!exact && newText !== null && (
+            <div className="ac-new"><Icon name="userPlus" size="sm" /> {newText ? newText(value.trim()) : `زبون جديد: «${value.trim()}» — يُضاف عند الحفظ`}</div>
           )}
         </div>, document.body)}
     </>
