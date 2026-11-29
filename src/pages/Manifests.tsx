@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DEPOTS, dmy, money, monthRange, thisMonth } from "../lib/fmt";
 import { fetchAll, sb } from "../lib/supabase";
-import { Badge, Empty, ErrorBox, Loading, Page, useAsync } from "../lib/ui";
+import { Badge, Empty, ErrorBox, Loading, Page, toast, useAsync } from "../lib/ui";
 
 const STATUS: Record<string, [string, string]> = {
   open: ["قيد التحضير", "info"], loaded: ["محمَّلة", "warn"], arrived: ["وصلت", "ok"], closed: ["مغلقة", "muted"],
@@ -16,6 +16,13 @@ export default function Manifests() {
   const [dir, setDir] = useState<"all" | "1" | "2">("all");
   const [month, setMonth] = useState(thisMonth());
   const [q, setQ] = useState("");
+  /** a parcel code (from a receipt) opens its trip directly */
+  async function findParcel(v: string) {
+    const code = v.trim().toUpperCase();
+    if (!/^\d+-\d{2}-[A-Z0-9]{4}$/.test(code)) return;
+    const r = await sb.from("manifest_items").select("manifest_id").eq("code", code).maybeSingle();
+    if (r.data) nav(`/manifests/${r.data.manifest_id}`); else toast("لا يوجد طرد بهذا الكود", "bad");
+  }
 
   const { data, loading, error } = useAsync(async () => {
     return fetchAll(() => {
@@ -39,7 +46,8 @@ export default function Manifests() {
         </div>
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ maxWidth: 180 }} />
         <button className="btn sm ghost" onClick={() => setMonth("")}>كل الأشهر</button>
-        <input placeholder="بحث: رقم الرحلة، الشاحنة، السائق…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input placeholder="بحث: رقم الرحلة، الشاحنة، السائق، أو كود الطرد ثم Enter…" value={q} onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") findParcel(q); }} />
       </div>
       <ErrorBox msg={error} />
       {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد رحلات.</Empty> : (

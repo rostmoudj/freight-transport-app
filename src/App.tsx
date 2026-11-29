@@ -18,6 +18,7 @@ const Employees = lazy(() => import("./pages/Employees"));
 const Settings = lazy(() => import("./pages/Settings"));
 const ImportPage = lazy(() => import("./pages/Import"));
 const Issues = lazy(() => import("./pages/Issues"));
+const Track = lazy(() => import("./pages/Track"));
 import WhatsNew, { APP_VERSION } from "./pages/WhatsNew";
 
 type Item = { to: string; label: string; ico: IconName; color: string; perm?: string | string[]; admin?: boolean };
@@ -86,6 +87,8 @@ export default function App() {
   useEffect(() => setOpen(false), [loc.pathname]);
   useCardLabels(mainRef, loc.pathname + (profile?.role ?? "") + (loading ? ":l" : ":r") + (loadError ? ":e" : ""));
 
+  // public parcel tracking (QR on the receipt) — no account needed
+  if (loc.pathname.startsWith("/t/") || loc.pathname === "/t") return <Suspense fallback={<Loading />}><Track /></Suspense>;
   if (loading) return <div style={{ padding: 40 }}><Loading /></div>;
   if (!session) return <Login />;
   if (loadError)

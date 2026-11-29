@@ -4,14 +4,15 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DEPOTS, dmy, int, money, norm, num, phone, phoneField, phoneIn, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
-import { Card, Empty, ErrorBox, Field, Loading, Page, Stat, toast, useAsync } from "../lib/ui";
+import { Card, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
+import { FORMATS, printReceipts, printRoadSheet, type ReceiptFormat } from "../lib/print";
 import { TripDetail, TripForm } from "./Trips";
 import { ClientPicker } from "../lib/ClientPicker";
 
 type Line = {
   id?: string; uid: string; line_no: number; client_id: string | null; client_name: string; phone: string;
   qty_text: string; details: string; amount: string; pay_mode: string; paid_amount: string;
-  pay_note: string; delivered: boolean;
+  pay_note: string; delivered: boolean; code?: string | null;
 };
 let uidSeq = 0;
 const blank = (n: number, mode = "origin"): Line => ({
@@ -47,6 +48,7 @@ export default function ManifestEdit() {
   const [clients, setClients] = useState<{ id: string; name: string; phone: string | null; norm_name: string | null; has_account: boolean }[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [printing, setPrinting] = useState<{ kind: "receipts" | "road"; lines?: Line[] } | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "pending" | "saving" | "saved" | "error">("idle");
   /** lines as stored in the database, and which of them carry an app-created account charge */
   const orig = useRef(new Map<string, any>());
@@ -258,8 +260,8 @@ export default function ManifestEdit() {
       const fresh = freshRows.map((x) => ({ ...x.row, paid_amount: x.row.paid_amount ?? 0 }));
       let inserted: any[] = [];
       if (fresh.length) inserted = must(await sb.from("manifest_items").insert(fresh).select("*"));
-      const idOf = new Map<string, string>();
-      inserted.forEach((r: any) => { const f = freshRows.find((x) => x.row.line_no === r.line_no); if (f) idOf.set(f.uid, r.id); });
+      const idOf = new Map<string, string>(), codeOf = new Map<string, string>();
+      inserted.forEach((r: any) => { const f = freshRows.find((x) => x.row.line_no === r.line_no); if (f) { idOf.set(f.uid, r.id); codeOf.set(f.uid, r.code); } });
 
       // «على الحساب» → client ledger. Imported lines keep their imported account entries untouched.
       const ledgerFix: { id: string; r: any }[] = [];
@@ -289,7 +291,7 @@ export default function ManifestEdit() {
       setLinesRaw((ls) => ls.map((l) => {
         const nid = !l.id ? idOf.get(l.uid) : undefined;
         const ncid = !l.client_id ? newClient.get(l.uid) : undefined;
-        return nid || ncid ? { ...l, ...(nid ? { id: nid } : {}), ...(ncid ? { client_id: ncid } : {}) } : l;
+        return nid || ncid ? { ...l, ...(nid ? { id: nid, code: codeOf.get(l.uid) } : {}), ...(ncid ? { client_id: ncid } : {}) } : l;
       }));
       setRemovedRaw((r) => r.filter((x) => !removed.includes(x)));
       savedVersion.current = startVersion;
@@ -355,13 +357,41 @@ export default function ManifestEdit() {
   };
   const stAt = (d: number) => (d === F ? st.inFrom : st.inTo);
   const truck = vehicles.find((v) => v.id === head.vehicle_id)?.code;
+  function openPrint(kind: "receipts" | "road", only?: Line[]) {
+    const list = only ?? filled;
+    if (list.some((l) => !l.code)) {   // a line typed just now gets its code when it is saved
+      toast("لحظة… يجري حفظ الأسطر الجديدة لتحصل على كودها، ثم أعد الطباعة.");
+      save();
+      return;
+    }
+    setPrinting({ kind, lines: only });
+  }
+  async function doPrint(fmt: ReceiptFormat | "road", list: Line[]) {
+    const company = settings.company;
+    const deps = [1, 2].map((d) => ({ id: d, name_ar: DEPOTS[d], phone: d === 1 ? company.phone1 || null : company.phone2 || null }));
+    const ph = must(await sb.from("depots").select("id,name_ar,phone"));
+    const depots = (ph as any[]).length ? (ph as any[]) : deps;
+    const driver = drivers.find((d) => d.id === head.driver_id)?.full_name;
+    const h = { ...head, truck: head.kind === "public" ? head.carrier_name : truck, driver };
+    if (fmt === "road")
+      await printRoadSheet(list, h, company, depots, `${window.location.origin}/manifests/${tripId}`, {
+        total, inGrr: stAt(1), inAlg: stAt(2), debt: st.debt, account: st.account, delivered: list.filter((l) => l.delivered).length,
+      });
+    else await printReceipts(list, h, company, depots, fmt);
+    setPrinting(null);
+  }
+  function allDelivered() {
+    remember();
+    setLinesRaw((ls) => ls.map((l) => (l.client_name.trim() || num(l.amount) ? { ...l, delivered: true } : l)));
+    toast("عُلِّمت كل السلع موزَّعة — يمكنك التراجع");
+  }
   const delLine = (i: number, l: Line) => { remember(); if (l.id) setRemoved((r) => [...r, l.id!]); setLinesRaw((ls) => ls.filter((_, k) => k !== i)); };
 
   return (
     <Page
       title={!tripId ? "رحلة جديدة" : `الرحلة رقم ${head.number}`}
       actions={<>
-        {!isNew && <button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /> طباعة</button>}
+        {tripId && <button className="btn ghost" onClick={() => openPrint("receipts")}><Icon name="print" size="sm" /> طباعة</button>}
         {!isNew && can("manifests.delete") && <button className="btn ghost" onClick={remove}>حذف</button>}
         {!ro && <button className="btn ghost" onClick={undo} disabled={undoCount === 0} title="تراجع (Ctrl+Z)"><Icon name="undo" size="sm" /> تراجع</button>}
         {!ro && <SaveChip state={saveState} isNew={!tripId} onRetry={save} />}
@@ -439,6 +469,12 @@ export default function ManifestEdit() {
         </fieldset>
       </details>
 
+      {filled.length > 0 && <div className="toolbar no-print sheet-tools">
+        <button className="btn ghost sm" onClick={() => openPrint("receipts")}><Icon name="print" size="sm" /> وصولات الزبائن</button>
+        <button className="btn ghost sm" onClick={() => openPrint("road")}><Icon name="route" size="sm" /> ورقة الطريق</button>
+        {!ro && st.delivered < st.clients && <button className="btn ghost sm" onClick={allDelivered}><Icon name="check" size="sm" /> وُزِّعت الكل</button>}
+      </div>}
+
       {/* computer & tablet: the same columns as the paper sheet */}
       <div className="table-wrap lines-table keep sheet">
         <table>
@@ -454,6 +490,7 @@ export default function ManifestEdit() {
                 <td>
                   <ClientPicker clients={clients} ariaLabel={`اسم الزبون، السطر ${i + 1}`} placeholder="اسم الزبون" value={l.client_name} disabled={ro} onChange={(v) => set(i, { client_name: v })} />
                   {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}
+                  {l.code && <button type="button" className="parcel-code" title="طباعة وصل هذا الزبون" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span></button>}
                 </td>
                 <td><input aria-label="العدد" value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} style={{ width: 70 }} /></td>
                 <td><input aria-label="التفاصيل" value={l.details} disabled={ro} onChange={(e) => set(i, { details: e.target.value })} /></td>
@@ -496,6 +533,7 @@ export default function ManifestEdit() {
               {!ro && (l.client_name || l.amount) && <button className="icon-btn" aria-label="حذف السطر" onClick={() => delLine(i, l)}><Icon name="x" size="sm" /></button>}
             </div>
             {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}
+            {l.code && <button type="button" className="parcel-code" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span> · طباعة الوصل</button>}
             <div className="lc-grid">
               <label>العدد<input value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} /></label>
               <label>المبلغ<input className="num amount" inputMode="decimal" placeholder="عند التوزيع" value={l.amount} disabled={ro} onChange={(e) => set(i, { amount: e.target.value })} /></label>
@@ -512,6 +550,8 @@ export default function ManifestEdit() {
       </div>
       </>)}
 
+      {printing && <PrintDialog kind={printing.kind} lines={printing.lines ?? filled} allCount={filled.length}
+        onClose={() => setPrinting(null)} onPrint={doPrint} />}
     </Page>
   );
 }
@@ -550,4 +590,42 @@ function SaveChip({ state, isNew, onRetry }: { state: string; isNew: boolean; on
   if (state === "pending") return <span className="save-chip pending"><Icon name="cloud" size="sm" /> {isNew ? "يُحفظ بعد كتابة أول زبون" : "سيُحفظ تلقائيًا…"}</span>;
   if (state === "saved") return <span className="save-chip saved"><Icon name="saved" size="sm" /> محفوظ</span>;
   return <span className="save-chip saved"><Icon name="saved" size="sm" /> الحفظ تلقائي</span>;
+}
+
+/** choose what to print: receipts (A5 / ticket / sticker) or the road sheet */
+function PrintDialog({ kind, lines, allCount, onClose, onPrint }: {
+  kind: "receipts" | "road"; lines: Line[]; allCount: number; onClose: () => void; onPrint: (f: ReceiptFormat | "road", l: Line[]) => Promise<void>;
+}) {
+  const [what, setWhat] = useState<ReceiptFormat | "road">(kind === "road" ? "road" : "a5");
+  const [scope, setScope] = useState<"all" | "waiting">("all");
+  const [busy, setBusy] = useState(false);
+  const one = lines.length === 1 && allCount > 1;
+  const list = scope === "waiting" ? lines.filter((l) => !l.delivered) : lines;
+  const opts: { v: ReceiptFormat | "road"; t: string; d: string; ico: any }[] = [
+    { v: "a5", t: "وصل الزبون A5", d: FORMATS.a5 + " · عربي وفرنسي مع رمز QR", ico: "receipt" },
+    { v: "t80", t: "تيكي 80mm", d: "لطابعة الحانوت الحرارية", ico: "receipt" },
+    { v: "label", t: "ملصقة على الطرد", d: "100×70mm — الاسم والوجهة والرمز كبيرة", ico: "qr" },
+    ...(one ? [] : [{ v: "road" as const, t: "ورقة الطريق", d: "A4 بالعرض — كل الزبائن والمجاميع والتوقيعات", ico: "route" }]),
+  ];
+  return (
+    <Modal title={one ? `طباعة وصل ${lines[0].client_name}` : "الطباعة"} onClose={onClose}>
+      <div className="print-opts">
+        {opts.map((o) => (
+          <button key={o.v} type="button" className={`print-opt ${what === o.v ? "on" : ""}`} onClick={() => setWhat(o.v)}>
+            <span className="po-ico"><Icon name={o.ico} /></span><span><b>{o.t}</b><small>{o.d}</small></span>
+          </button>))}
+      </div>
+      {!one && what !== "road" && <div className="seg" style={{ margin: "12px 0" }}>
+        <button className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>كل الزبائن ({lines.length})</button>
+        <button className={scope === "waiting" ? "on" : ""} onClick={() => setScope("waiting")}>التي لم تُوزَّع ({lines.filter((l) => !l.delivered).length})</button>
+      </div>}
+      <p className="muted small">لا توجد طابعة بعد؟ اختر في نافذة الطباعة «حفظ بصيغة PDF» وأرسل الملف أو اطبعه لاحقًا.</p>
+      <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <button className="btn ghost" onClick={onClose}>إلغاء</button>
+        <button className="btn" disabled={busy || !list.length} onClick={async () => { setBusy(true); try { await onPrint(what, what === "road" ? lines : list); } catch (e) { toast((e as Error).message); } setBusy(false); }}>
+          {busy ? <span className="spinner sm" /> : <Icon name="print" size="sm" />} طباعة {what === "road" ? "" : `(${list.length})`}
+        </button>
+      </div>
+    </Modal>
+  );
 }

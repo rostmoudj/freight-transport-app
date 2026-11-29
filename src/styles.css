@@ -466,3 +466,42 @@ input { transition: border-color .15s, box-shadow .15s; }
 .ac-inline { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 14px; padding: 6px; background: var(--paper); animation: fadeUp .2s ease-out; }
 .ac-inline .ac-item:hover { background: color-mix(in srgb, var(--signal) 14%, var(--paper)); }
 .ac-tag .ico { width: 12px; height: 12px; vertical-align: -2px; }
+
+/* ---- v2.3: parcel codes, printing, public tracking ---- */
+.parcel-code { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border: 1px dashed #b9c4c6; border-radius: 999px;
+  background: #f6f8f7; color: #44545b; font-size: 11.5px; cursor: pointer; font-family: inherit; transition: background .15s, border-color .15s; }
+.parcel-code:hover { background: #eef4fd; border-color: #1d4fa8; color: #1d4fa8; }
+.sheet-tools { gap: 8px; flex-wrap: wrap; }
+.print-opts { display: grid; gap: 8px; }
+.print-opt { display: flex; gap: 12px; align-items: center; text-align: start; padding: 10px 12px; border: 1.5px solid #dde3df; border-radius: 12px; background: #fff;
+  cursor: pointer; font-family: inherit; transition: border-color .15s, background .15s; }
+.print-opt b { display: block; font-size: 14px; } .print-opt small { color: #6b7a80; font-size: 12px; }
+.print-opt.on { border-color: #17323d; background: #f1f6f6; }
+.po-ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: #eef1ed; color: #17323d; flex: none; }
+.print-opt.on .po-ico { background: #17323d; color: #fff; }
+
+.track { min-height: 100vh; background: linear-gradient(180deg, #17323d 0, #17323d 170px, #f3f5f2 170px); padding: 18px 14px 30px; box-sizing: border-box; }
+.track > * { max-width: 520px; margin-inline: auto; }
+.track-top { display: flex; gap: 10px; align-items: center; color: #fff; margin-bottom: 14px; }
+.track-top b { display: block; font-size: 18px; } .track-top small { color: #c9d6d8; font-size: 12px; }
+.track-search { display: flex; gap: 8px; margin-bottom: 14px; }
+.track-search input { flex: 1; font-size: 17px; letter-spacing: 1px; text-align: center; border-radius: 12px; }
+.track-card { background: #fff; border-radius: 18px; box-shadow: 0 8px 30px rgba(23,50,61,.12); padding: 18px; animation: fadeUp .35s ease backwards; }
+.track-code { text-align: center; margin-bottom: 14px; } .track-code small { display: block; color: #6b7a80; font-size: 12px; }
+.track-code b { font-size: 22px; letter-spacing: 1px; color: #17323d; }
+.track-steps { list-style: none; padding: 0; margin: 0 0 14px; }
+.track-steps li { display: flex; gap: 12px; align-items: flex-start; position: relative; padding-bottom: 16px; color: #9aa6aa; }
+.track-steps li:not(:last-child)::before { content: ""; position: absolute; inset-inline-start: 16px; top: 34px; bottom: 0; width: 2px; background: #e2e7e3; }
+.track-steps li.done:not(:last-child)::before { background: #1f8a5b; }
+.track-steps .dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #eef1ed; flex: none; }
+.track-steps li.done { color: #1f8a5b; } .track-steps li.done .dot { background: #dff3e8; }
+.track-steps li.now { color: #17323d; } .track-steps li.now .dot { background: #17323d; color: #fff; box-shadow: 0 0 0 5px rgba(23,50,61,.12); }
+.track-steps b { display: block; font-size: 15px; } .track-steps small { display: block; font-size: 12px; }
+.track-info { display: grid; gap: 0; margin: 0 0 14px; border-top: 1px solid #edf0ed; }
+.track-info > div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #edf0ed; }
+.track-info dt { color: #6b7a80; font-size: 13px; } .track-info dd { margin: 0; font-weight: 600; text-align: end; }
+.track-info .tag.ok { background: #dff3e8; color: #1f6b47; } .track-info .tag.bad { background: #f9e1dc; color: #a22a18; }
+.track-call { width: 100%; justify-content: center; }
+.track-foot { text-align: center; margin-top: 16px; }
+.track-info .due-tag { display: inline-flex; flex-direction: column; align-items: flex-end; border-radius: 10px; padding: 4px 10px; }
+.track-info .due-tag small { font-weight: 400; font-size: 11px; }
