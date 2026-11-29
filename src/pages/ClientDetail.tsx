@@ -36,7 +36,7 @@ export default function ClientDetail() {
   return (
     <Page title={c.name} actions={isStaff && <>
       <button className="btn green" onClick={() => setEntry("payment")}><Icon name="plus" size="sm" /> دفعة</button>
-      <button className="btn ghost" onClick={() => setEntry("charge")}><Icon name="plus" size="sm" /> عملية عليه</button>
+      <button className="btn ghost" onClick={() => setEntry("charge")}><Icon name="plus" size="sm" /> قيد مدين</button>
       <button className="btn ghost" onClick={() => setEdit(true)}>تعديل</button>
       {profile?.role === "admin" && <button className="btn ghost" onClick={() => setMerge(true)}>دمج مع زبون آخر</button>}
       <button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /></button>
@@ -47,12 +47,12 @@ export default function ClientDetail() {
           sub={Number(bal?.balance) > 0 ? "عليه" : Number(bal?.balance) < 0 ? "له" : "مسدد"} />
         <Stat label="رصيد 2025" value={money(c.opening_balance)} />
         <Stat label="الهاتف" value={<span className="ltr" style={{ fontSize: 17 }}>{c.phone ?? "—"}</span>} />
-        <Stat label="عدد الكوليات" value={items.length} />
+        <Stat label="عدد الطرود" value={items.length} />
       </div>
       <div className="toolbar no-print">
         <div className="seg">
           <button className={tab === "ledger" ? "on" : ""} onClick={() => setTab("ledger")}>كشف الحساب</button>
-          <button className={tab === "items" ? "on" : ""} onClick={() => setTab("items")}>الكوليات في القوائم</button>
+          <button className={tab === "items" ? "on" : ""} onClick={() => setTab("items")}>الطرود في القوائم</button>
         </div>
       </div>
       {tab === "ledger" ? (
@@ -85,7 +85,7 @@ export default function ClientDetail() {
       ) : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>القائمة</th><th>التاريخ</th><th>العدد</th><th>التفاصيل</th><th className="num">المبلغ</th><th>الدفع</th><th>وزعت</th></tr></thead>
+            <thead><tr><th>القائمة</th><th>التاريخ</th><th>العدد</th><th>التفاصيل</th><th className="num">المبلغ</th><th>الدفع</th><th>سُلِّم</th></tr></thead>
             <tbody>
               {items.map((i: any) => (
                 <tr key={i.id} className="click" onClick={() => nav(`/manifests/${i.manifest_id}`)}>
@@ -129,7 +129,7 @@ function EntryForm({ clientId, kind, onClose, onSaved }: { clientId: string; kin
     } catch (e) { setErr((e as Error).message); }
   }
   return (
-    <Modal title={kind === "payment" ? "تسجيل دفعة" : "عملية على الزبون"} onClose={onClose}>
+    <Modal title={kind === "payment" ? "تسجيل دفعة" : "قيد على الزبون"} onClose={onClose}>
       <ErrorBox msg={err} />
       <div className="form">
         <Field label="التاريخ"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
@@ -138,9 +138,9 @@ function EntryForm({ clientId, kind, onClose, onSaved }: { clientId: string; kin
         <Field label="الرقم (البون)"><input className="num" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} /></Field>
         {kind === "charge" && <Field label="الكمية"><input value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></Field>}
         {kind === "payment" && (<>
-          <Field label="يدخل للصندوق">
+          <Field label="يُضاف إلى الصندوق">
             <select value={f.toBox ? "1" : "0"} onChange={(e) => setF({ ...f, toBox: e.target.value === "1" })}>
-              <option value="1">نعم</option><option value="0">لا (تسوية بدون دراهم)</option>
+              <option value="1">نعم</option><option value="0">لا (تسوية دون نقد)</option>
             </select>
           </Field>
           {f.toBox && <Field label="الصندوق">
@@ -166,7 +166,7 @@ function MergeForm({ client, onClose, onDone }: { client: any; onClose: () => vo
     setList(r.data ?? []);
   }
   async function doMerge(to: any) {
-    if (!confirm(`كل الكوليات والحسابات تاع «${client.name}» تتحول لـ «${to.name}» ويتحذف «${client.name}». نكمل؟`)) return;
+    if (!confirm(`ستُنقل جميع طرود وحسابات «${client.name}» إلى «${to.name}» ثم يُحذف «${client.name}». هل تريد المتابعة؟`)) return;
     try {
       must(await sb.from("manifest_items").update({ client_id: to.id }).eq("client_id", client.id));
       must(await sb.from("client_ledger").update({ client_id: to.id }).eq("client_id", client.id));
@@ -180,7 +180,7 @@ function MergeForm({ client, onClose, onDone }: { client: any; onClose: () => vo
   }
   return (
     <Modal title={`دمج «${client.name}» مع…`} onClose={onClose}>
-      <p className="muted small">يستعمل كي يكون نفس الزبون مكتوب بأكثر من طريقة (مثلا: ويرو محمد / ويروا محمد).</p>
+      <p className="muted small">يُستخدم عندما يُكتب اسم الزبون نفسه بأكثر من طريقة (مثلًا: ويرو محمد / ويروا محمد).</p>
       <ErrorBox msg={err} />
       <input placeholder="ابحث عن الزبون الصحيح…" value={q} onChange={(e) => search(e.target.value)} autoFocus />
       <table style={{ marginTop: 8 }}><tbody>

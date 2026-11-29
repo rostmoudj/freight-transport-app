@@ -10,10 +10,10 @@ const ORDER = [
   "rent_payments", "load_products", "import_issues",
 ];
 const LABELS: Record<string, string> = {
-  vehicles: "الكاميوات", employees: "العمال", clients: "الزبائن", manifests: "القوائم", manifest_items: "الكوليات",
+  vehicles: "الشاحنات", employees: "العمال", clients: "الزبائن", manifests: "القوائم", manifest_items: "الطرود",
   client_ledger: "حسابات الزبائن", trips: "الرحلات", trip_expenses: "مصاريف الرحلات", employee_ledger: "حسابات العمال",
-  money_transfers: "الحوالات", cash_movements: "حركات الصناديق", cash_counts: "عدّ الصناديق", rent_payments: "الكراء",
-  load_products: "منتوجات اتفاقية الحمولة", import_issues: "ملاحظات الاستيراد",
+  money_transfers: "الحوالات", cash_movements: "حركات الصناديق", cash_counts: "جرد الصناديق", rent_payments: "الكراء",
+  load_products: "منتجات اتفاقية الحمولة", import_issues: "ملاحظات الاستيراد",
 };
 
 type Bundle = { format: "trans-speed-bundle"; version: number; label: string; created: string; tables: Record<string, any[]> };
@@ -33,7 +33,7 @@ export default function ImportPage() {
     setErr(null); setBundle(null); setDone(false);
     try {
       const b = JSON.parse(await file.text()) as Bundle;
-      if (b.format !== "trans-speed-bundle" || !b.tables) throw new Error("هذا الملف ماشي ملف بيانات Trans Speed");
+      if (b.format !== "trans-speed-bundle" || !b.tables) throw new Error("هذا الملف ليس ملف بيانات Trans Speed");
       setBundle(b);
     } catch (e) { setErr((e as Error).message); }
   }
@@ -41,7 +41,7 @@ export default function ImportPage() {
   async function run() {
     if (!bundle) return;
     if ((runs.data ?? []).some((r: any) => r.label === bundle.label) &&
-      !confirm("هذا الملف تستورد من قبل. إذا تعاودو، البيانات تتكرر. متأكد؟")) return;
+      !confirm("هذا الملف مستورد مسبقًا، وقد تتكرر البيانات عند إعادة استيراده. هل أنت متأكد؟")) return;
     setBusy(true); setErr(null);
     const tables = ORDER.filter((t) => bundle.tables[t]?.length);
     const l = tables.map((t) => ({ t, n: bundle.tables[t].length, done: 0 }));
@@ -55,7 +55,7 @@ export default function ImportPage() {
           const { error } = await sb.from(t).upsert(chunk, { onConflict: "id", ignoreDuplicates: true });
           if (error) {
             if (/duplicate key|unique/i.test(error.message))
-              throw new Error(`${LABELS[t]}: هذه البيانات موجودة في البرنامج من قبل (ملف آخر استورد قبل). ما تعاودش الاستيراد — البيانات راهي.`);
+              throw new Error(`${LABELS[t]}: هذه البيانات موجودة في البرنامج مسبقًا (استُورد ملف آخر من قبل)، فلا داعي لإعادة الاستيراد.`);
             throw new Error(`${LABELS[t]}: ${tr(error.message)}`);
           }
           l[k].done = Math.min(i + 400, rows.length); setLog([...l]);
@@ -69,8 +69,8 @@ export default function ImportPage() {
 
   return (
     <Page title="استيراد البيانات">
-      <Card title="1. اختار ملف البيانات">
-        <p className="muted small">الملف اللي حضرهولك Claude من ملفات Excel تاع 2026 (امتداده ‎.json). البيانات تدخل كيما راهي في الملفات، والأخطاء تبان في «ملاحظات الاستيراد».</p>
+      <Card title="1. اختر ملف البيانات">
+        <p className="muted small">الملف الذي أعدّه Claude من ملفات Excel لسنة 2026 (بامتداد ‎.json). تُستورد البيانات كما هي في الملفات، وتظهر الأخطاء في صفحة «ملاحظات الاستيراد».</p>
         <input type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} disabled={busy} />
       </Card>
       <ErrorBox msg={err} />
@@ -84,7 +84,7 @@ export default function ImportPage() {
             })}
           </tbody></table>
           {done ? <div className="alert ok" style={{ marginTop: 12 }}>✓ تم الاستيراد بنجاح.</div> :
-            <button className="btn" style={{ marginTop: 12 }} onClick={run} disabled={busy}>{busy ? "جاري الاستيراد… لا تغلق الصفحة" : "3. ابدأ الاستيراد"}</button>}
+            <button className="btn" style={{ marginTop: 12 }} onClick={run} disabled={busy}>{busy ? "جارٍ الاستيراد… لا تغلق الصفحة" : "3. ابدأ الاستيراد"}</button>}
         </Card>
       )}
       {(runs.data ?? []).length > 0 && (

@@ -5,7 +5,7 @@ import { dmy, money, num, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
-const EXP: Record<string, string> = { fuel: "مازوت", food: "أكل", road: "طريق", repair: "تصليح", other: "أخرى" };
+const EXP: Record<string, string> = { fuel: "وقود", food: "إطعام", road: "طريق", repair: "تصليح", other: "أخرى" };
 
 export default function Trips() {
   const { isStaff, profile } = useAuth();
@@ -23,10 +23,10 @@ export default function Trips() {
   const sum = (k: string) => rows.reduce((s: number, t: any) => s + Number(t[k] ?? 0), 0);
 
   return (
-    <Page title={profile?.role === "driver" ? "الرحلات تاعي" : "الرحلات ومصاريف السائقين"} actions={isStaff && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> رحلة</button>}>
+    <Page title={profile?.role === "driver" ? "رحلاتي" : "الرحلات ومصاريف السائقين"} actions={isStaff && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> رحلة</button>}>
       <div className="grid c4" style={{ marginBottom: 14 }}>
         <Stat label="الكيلومترات" value={<span>{sum("km").toLocaleString("en-US")}</span>} />
-        <Stat label="حساب الكيلومتراج" value={money(sum("km_amount"))} />
+        <Stat label="مستحق المسافة" value={money(sum("km_amount"))} />
         <Stat label="مصاريف الطريق" value={money(sum("expenses"))} tone="warn" />
         <Stat label="الصافي للسائقين" value={money(sum("net_due"))} tone="ok" />
       </div>
@@ -38,10 +38,10 @@ export default function Trips() {
         </div>
       )}
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty>ما كاين حتى رحلة.</Empty> : (
+      {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد رحلات.</Empty> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>التاريخ</th><th>السائق</th><th>الكاميو</th><th className="num">كلم</th><th className="num">السعر</th>
-            <th className="num">الكيلومتراج</th><th className="num">المسبق</th><th className="num">المصاريف</th><th className="num">الباقي من الطريق</th><th className="num">الصافي</th><th>الحالة</th></tr></thead>
+          <thead><tr><th>التاريخ</th><th>السائق</th><th>الشاحنة</th><th className="num">كلم</th><th className="num">السعر</th>
+            <th className="num">مستحق المسافة</th><th className="num">التسبيق</th><th className="num">المصاريف</th><th className="num">المتبقي من الطريق</th><th className="num">الصافي</th><th>الحالة</th></tr></thead>
           <tbody>{rows.map((t: any) => (
             <tr key={t.id} className="click" onClick={() => setOpen(t)}>
               <td className="ltr">{dmy(t.start_date)}</td><td>{t.driver_name}</td><td>{t.vehicle ?? "—"}</td>
@@ -68,7 +68,7 @@ function TripForm({ drivers, onClose, onSaved }: { drivers: any[]; onClose: () =
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     try {
-      if (!f.driver_id) throw new Error("اختار السائق");
+      if (!f.driver_id) throw new Error("اختر السائق");
       must(await sb.from("trips").insert({ start_date: f.start_date, driver_id: f.driver_id, vehicle_id: f.vehicle_id || null, route: f.route,
         km_start: f.km_start ? Number(f.km_start) : null, km_rate: num(f.km_rate), road_advance: num(f.road_advance), created_by: profile?.user_id }));
       toast("تم ✓"); onSaved();
@@ -81,7 +81,7 @@ function TripForm({ drivers, onClose, onSaved }: { drivers: any[]; onClose: () =
       <div className="form">
         <Field label="التاريخ"><input type="date" value={f.start_date} onChange={s("start_date")} /></Field>
         <Field label="السائق"><select value={f.driver_id} onChange={s("driver_id")}>{drivers.map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}</select></Field>
-        <Field label="الكاميو"><select value={f.vehicle_id} onChange={s("vehicle_id")}><option value="">—</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.code}</option>)}</select></Field>
+        <Field label="الشاحنة"><select value={f.vehicle_id} onChange={s("vehicle_id")}><option value="">—</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.code}</option>)}</select></Field>
         <Field label="الطريق"><input value={f.route} onChange={s("route")} /></Field>
         <Field label="كلم الانطلاق"><input className="num" value={f.km_start} onChange={s("km_start")} /></Field>
         <Field label="سعر الكيلومتر"><select value={f.km_rate} onChange={s("km_rate")}><option>7.5</option><option>8.5</option></select></Field>
@@ -113,8 +113,8 @@ function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: () => vo
     <Modal title={`رحلة ${t.driver_name} — ${dmy(t.start_date)}`} onClose={onClose} wide>
       <div className="grid c4" style={{ marginBottom: 12 }}>
         <Stat label="كلم" value={t.km !== null && t.km !== undefined ? Number(t.km).toLocaleString("en-US") : "—"} sub={`${t.km_start ?? "?"} ← ${t.km_end ?? "?"}`} />
-        <Stat label="الكيلومتراج" value={money(t.km_amount)} sub={`× ${t.km_rate}`} />
-        <Stat label="الباقي من مصاريف الطريق" value={money(t.road_left)} tone={t.road_left < 0 ? "bad" : "ok"} />
+        <Stat label="مستحق المسافة" value={money(t.km_amount)} sub={`× ${t.km_rate}`} />
+        <Stat label="المتبقي من مصاريف الطريق" value={money(t.road_left)} tone={t.road_left < 0 ? "bad" : "ok"} />
         <Stat label="الصافي للسائق" value={money(t.net_due)} tone="ok" sub={t.recorded_net !== null ? `في الملف: ${money(t.recorded_net)}` : undefined} />
       </div>
       {(t.adjustments ?? []).length > 0 && (
@@ -125,7 +125,7 @@ function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: () => vo
         <tbody>{(data ?? []).map((e: any) => (
           <tr key={e.id}><td>{EXP[e.category]}</td><td>{[e.place, e.note].filter(Boolean).join(" — ")}</td><td className="num">{money(e.amount)}</td></tr>))}
         </tbody>
-        <tfoot><tr><td colSpan={2}>المسبق: <span className="ltr">{money(t.road_advance)}</span></td><td className="num">{money(t.expenses)}</td></tr></tfoot>
+        <tfoot><tr><td colSpan={2}>التسبيق: <span className="ltr">{money(t.road_advance)}</span></td><td className="num">{money(t.expenses)}</td></tr></tfoot>
       </table>
       {canEdit && (<>
         <div className="row" style={{ marginTop: 12 }}>
@@ -137,7 +137,7 @@ function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: () => vo
         </div>
         <div className="row" style={{ marginTop: 12 }}>
           <Field label="كلم الوصول"><input className="num" value={kmEnd} onChange={(e) => setKmEnd(e.target.value)} style={{ width: 150 }} /></Field>
-          <button className="btn green" onClick={finish} style={{ alignSelf: "flex-end" }}>{isStaff ? "إنهاء الرحلة" : "حفظ الكيلومتراج"}</button>
+          <button className="btn green" onClick={finish} style={{ alignSelf: "flex-end" }}>{isStaff ? "إنهاء الرحلة" : "حفظ عداد الوصول"}</button>
         </div>
       </>)}
     </Modal>

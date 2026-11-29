@@ -39,21 +39,21 @@ export default function Manifests() {
         </div>
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ maxWidth: 180 }} />
         <button className="btn sm ghost" onClick={() => setMonth("")}>كل الأشهر</button>
-        <input placeholder="بحث: رقم القائمة، الكاميو، السائق…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input placeholder="بحث: رقم القائمة، الشاحنة، السائق…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty>ما كاين حتى قائمة.</Empty> : (
+      {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد قوائم.</Empty> : (
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>رقم</th><th>التاريخ</th><th>الاتجاه</th><th>الكاميو</th><th>الكوليات</th>
-                <th className="num">المجموع</th><th className="num">خالص</th><th className="num">عند الوصول</th>
+              <tr><th>رقم</th><th>التاريخ</th><th>الاتجاه</th><th>الشاحنة</th><th>الطرود</th>
+                <th className="num">المجموع</th><th className="num">مدفوع</th><th className="num">عند الوصول</th>
                 <th className="num">دين</th><th>الحالة</th></tr>
             </thead>
             <tbody>
               {rows.map((m: any) => (
                 <tr key={m.id} className="click" onClick={() => nav(`/manifests/${m.id}`)}>
-                  <td><b className="ltr">{m.number}</b>{m.kind !== "regular" && <> <Badge tone="muted">{m.kind === "course" ? "كورسة" : "نقل عمومي"}</Badge></>}</td>
+                  <td><b className="ltr">{m.number}</b>{m.kind !== "regular" && <> <Badge tone="muted">{m.kind === "course" ? "رحلة خاصة" : "نقل عمومي"}</Badge></>}</td>
                   <td className="ltr">{dmy(m.manifest_date)}</td>
                   <td>{route(m.from_depot, m.to_depot)}</td>
                   <td>{m.vehicle ?? "—"}</td>

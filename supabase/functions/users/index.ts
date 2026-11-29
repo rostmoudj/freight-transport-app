@@ -28,9 +28,9 @@ Deno.serve(async (req) => {
   // ---------- first admin -------------------------------------------------
   if (action === "bootstrap") {
     const { count } = await admin.from("profiles").select("*", { count: "exact", head: true });
-    if ((count ?? 0) > 0) return json({ error: "الحساب الأول موجود من قبل" }, 403);
+    if ((count ?? 0) > 0) return json({ error: "الحساب الأول موجود مسبقًا" }, 403);
     const { phone, pin, full_name } = body;
-    if (!okPhone(phone) || !okPin(pin) || !full_name) return json({ error: "رقم الهاتف (10 أرقام) والرمز (6 أرقام) والاسم مطلوبين" }, 400);
+    if (!okPhone(phone) || !okPin(pin) || !full_name) return json({ error: "رقم الهاتف (10 أرقام) والرمز (6 أرقام) والاسم حقول مطلوبة" }, 400);
     const { data, error } = await admin.auth.admin.createUser({ email: emailOf(phone), password: pin, email_confirm: true });
     if (error) return json({ error: error.message }, 400);
     const { error: e2 } = await admin.from("profiles").insert({
@@ -43,16 +43,16 @@ Deno.serve(async (req) => {
   // ---------- everything else: caller must be an active admin --------------
   const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
   const { data: who } = await admin.auth.getUser(token);
-  if (!who?.user) return json({ error: "يجب تسجيل الدخول" }, 401);
+  if (!who?.user) return json({ error: "يجب تسجيل الدخول أولًا" }, 401);
   const { data: me } = await admin.from("profiles").select("role,is_active").eq("user_id", who.user.id).single();
   if (!me || me.role !== "admin" || !me.is_active) return json({ error: "هذه العملية للمدير فقط" }, 403);
 
   if (action === "create") {
     const { phone, pin, full_name, role, depot_id, employee_id } = body;
-    if (!okPhone(phone) || !okPin(pin) || !full_name) return json({ error: "رقم الهاتف (10 أرقام) والرمز (6 أرقام) والاسم مطلوبين" }, 400);
+    if (!okPhone(phone) || !okPin(pin) || !full_name) return json({ error: "رقم الهاتف (10 أرقام) والرمز (6 أرقام) والاسم حقول مطلوبة" }, 400);
     if (!["admin", "manager", "agent", "driver", "viewer"].includes(role)) return json({ error: "دور غير معروف" }, 400);
     const { data, error } = await admin.auth.admin.createUser({ email: emailOf(phone), password: pin, email_confirm: true });
-    if (error) return json({ error: error.message.includes("already") ? "هذا الرقم مسجل من قبل" : error.message }, 400);
+    if (error) return json({ error: error.message.includes("already") ? "رقم الهاتف هذا مسجّل مسبقًا" : error.message }, 400);
     const { error: e2 } = await admin.from("profiles").insert({
       user_id: data.user.id, full_name, phone: phone.replace(/\D/g, ""), role,
       depot_id: depot_id ?? null, employee_id: employee_id ?? null,
@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
 
   if (action === "set_pin") {
     const { user_id, pin } = body;
-    if (!okPin(pin)) return json({ error: "الرمز 6 أرقام" }, 400);
+    if (!okPin(pin)) return json({ error: "يجب أن يتكون الرمز من 6 أرقام" }, 400);
     const { error } = await admin.auth.admin.updateUserById(user_id, { password: pin });
     return error ? json({ error: error.message }, 400) : json({ ok: true });
   }

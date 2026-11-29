@@ -43,15 +43,15 @@ export default function Settings() {
               </tr>))}
           </tbody></table>
         </Card>
-        <Card title="الكاميوات">
+        <Card title="الشاحنات">
           <table><tbody>
             {data!.vehicles.map((v: any) => <tr key={v.id}><td><b>{v.code}</b></td><td>{v.label}</td><td className="ltr">{v.plate}</td>
-              <td>{v.is_active ? <Badge tone="ok">تخدم</Badge> : <Badge tone="muted">متوقفة</Badge>}</td></tr>)}
+              <td>{v.is_active ? <Badge tone="ok">في الخدمة</Badge> : <Badge tone="muted">متوقفة</Badge>}</td></tr>)}
           </tbody></table>
           <div className="row" style={{ marginTop: 10 }}>
             <input placeholder="الرمز (HD 21)" value={veh.code} onChange={(e) => setVeh({ ...veh, code: e.target.value })} style={{ width: 120 }} />
-            <input placeholder="النوع" value={veh.label} onChange={(e) => setVeh({ ...veh, label: e.target.value })} style={{ width: 120 }} />
-            <input placeholder="الترقيم" value={veh.plate} onChange={(e) => setVeh({ ...veh, plate: e.target.value })} style={{ width: 140 }} />
+            <input placeholder="الطراز" value={veh.label} onChange={(e) => setVeh({ ...veh, label: e.target.value })} style={{ width: 120 }} />
+            <input placeholder="رقم التسجيل" value={veh.plate} onChange={(e) => setVeh({ ...veh, plate: e.target.value })} style={{ width: 140 }} />
             <button className="btn sm" onClick={async () => {
               try { if (!veh.code) return; must(await sb.from("vehicles").insert(veh)); setVeh({ code: "", label: "", plate: "" }); reload(); } catch (e) { toast((e as Error).message, "bad"); }
             }}>إضافة</button>
@@ -80,12 +80,12 @@ function UserForm({ user, employees, onClose, onSaved }: { user: any; employees:
     <Modal title={user ? "تعديل مستخدم" : "مستخدم جديد"} onClose={onClose}>
       <ErrorBox msg={err} />
       <div className="form">
-        <Field label="الإسم"><input value={f.full_name} onChange={s("full_name")} /></Field>
+        <Field label="الاسم"><input value={f.full_name} onChange={s("full_name")} /></Field>
         {!user && <Field label="رقم الهاتف"><input className="num" value={f.phone} maxLength={10} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, "") })} /></Field>}
         {!user && <Field label="الرمز (6 أرقام)"><input className="num" value={f.pin} maxLength={6} onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, "") })} /></Field>}
         <Field label="الدور"><select value={f.role} onChange={s("role")}>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-        <Field label="المخزن" hint="عون المخزن يشوف غير صندوق مخزنو"><select value={f.depot_id} onChange={s("depot_id")}><option value="">—</option><option value={1}>القرارة</option><option value={2}>الجزائر</option></select></Field>
-        <Field label="مربوط بالعامل" hint="ضروري للسائق باش يشوف رحلاتو"><select value={f.employee_id} onChange={s("employee_id")}>
+        <Field label="المخزن" hint="يطّلع عون المخزن على صندوق مخزنه فقط"><select value={f.depot_id} onChange={s("depot_id")}><option value="">—</option><option value={1}>القرارة</option><option value={2}>الجزائر</option></select></Field>
+        <Field label="مربوط بالعامل" hint="ضروري للسائق كي يطّلع على رحلاته"><select value={f.employee_id} onChange={s("employee_id")}>
           <option value="">—</option>{employees.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}</select></Field>
       </div>
       <div className="row" style={{ marginTop: 14 }}><button className="btn" onClick={save}>حفظ</button></div>

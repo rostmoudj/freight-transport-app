@@ -16,11 +16,11 @@ export const DEPOTS: Record<number, string> = { 1: "القرارة", 2: "الج�
 export const route = (from: number, to: number) => `${DEPOTS[from] ?? "?"} ← ${DEPOTS[to] ?? "?"}`;
 
 export const PAY_MODES: Record<string, { label: string; tone: string }> = {
-  origin: { label: "خالص عند الإرسال", tone: "ok" },
+  origin: { label: "مدفوع عند الإرسال", tone: "ok" },
   destination: { label: "يدفع عند الوصول", tone: "info" },
   account: { label: "على الحساب", tone: "muted" },
-  unpaid: { label: "مرفوع (دين)", tone: "bad" },
-  free: { label: "بدون مبلغ", tone: "muted" },
+  unpaid: { label: "آجل (دين)", tone: "bad" },
+  free: { label: "دون مبلغ", tone: "muted" },
   unknown: { label: "الدفع غير محدد", tone: "warn" },
 };
 
@@ -33,12 +33,12 @@ export const ROLES: Record<string, string> = {
 };
 
 export const CATEGORIES: Record<string, string> = {
-  transport: "حق النقل",
+  transport: "أجرة النقل",
   client_payment: "دفعة زبون",
   transfer_in: "حوالة (إيداع)",
   transfer_out: "حوالة (دفع)",
-  fuel: "مازوت",
-  food: "أكل",
+  fuel: "وقود",
+  food: "إطعام",
   road: "مصاريف الطريق",
   wage: "أجرة",
   advance: "تسبيق / سلفة",

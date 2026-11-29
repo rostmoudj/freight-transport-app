@@ -61,10 +61,10 @@ export default function Cash() {
 
   return (
     <Page title="الصناديق" actions={isStaff && <>
-      <button className="btn green" onClick={() => setModal("in")}><Icon name="plus" size="sm" /> مدخول</button>
-      <button className="btn red" onClick={() => setModal("out")}><Icon name="minus" size="sm" /> مخروج</button>
-      <button className="btn ghost" onClick={() => setModal("transfer")}><Icon name="swap" size="sm" /> تحويل لصندوق</button>
-      <button className="btn ghost" onClick={() => setModal("count")}><Icon name="calc" size="sm" /> عدّ الصندوق</button>
+      <button className="btn green" onClick={() => setModal("in")}><Icon name="plus" size="sm" /> إيراد</button>
+      <button className="btn red" onClick={() => setModal("out")}><Icon name="minus" size="sm" /> مصروف</button>
+      <button className="btn ghost" onClick={() => setModal("transfer")}><Icon name="swap" size="sm" /> تحويل إلى صندوق</button>
+      <button className="btn ghost" onClick={() => setModal("count")}><Icon name="calc" size="sm" /> جرد الصندوق</button>
     </>}>
       <ErrorBox msg={error} />
       <div className="boxes" style={{ marginBottom: 14 }}>
@@ -85,7 +85,7 @@ export default function Cash() {
           <table><tbody>
             {data!.pending.filter((t: any) => myBoxes.includes(t.to_box)).map((t: any) => (
               <tr key={t.id}><td className="ltr">{dmy(t.move_date)}</td><td>{name(t.from_box)} ← {name(t.to_box)}</td><td>{t.note}</td>
-                <td className="num"><b>{money(t.amount)}</b></td><td><button className="btn sm green" onClick={() => receive(t)}>استلمت</button></td></tr>
+                <td className="num"><b>{money(t.amount)}</b></td><td><button className="btn sm green" onClick={() => receive(t)}>تم الاستلام</button></td></tr>
             ))}
           </tbody></table>
         </Card>
@@ -96,10 +96,10 @@ export default function Cash() {
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ maxWidth: 180 }} />
         <button className="btn sm ghost" onClick={() => setMonth("")}>كل السنة</button>
       </div>
-      {mv.loading ? <Loading /> : lines.length === 0 ? <Empty>ما كاين حتى حركة في هذه الفترة.</Empty> : (
+      {mv.loading ? <Loading /> : lines.length === 0 ? <Empty>لا توجد حركات في هذه الفترة.</Empty> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>التاريخ</th><th>التعيين</th><th>الصنف</th><th className="num">المدخول</th><th className="num">المخروج</th>{profile?.role === "admin" && <th />}</tr></thead>
+            <thead><tr><th>التاريخ</th><th>التعيين</th><th>الصنف</th><th className="num">الإيرادات</th><th className="num">المصروفات</th>{profile?.role === "admin" && <th />}</tr></thead>
             <tbody>
               {lines.map((l) => (
                 <tr key={l.kind + l.id}>
@@ -117,9 +117,9 @@ export default function Cash() {
       )}
 
       {(mv.data?.counts ?? []).length > 0 && (
-        <Card title="عدّ الصندوق بالفئات">
+        <Card title="جرد الصندوق بالفئات">
           <table>
-            <thead><tr><th>التاريخ</th><th className="num">المعدود</th><th>ملاحظة</th></tr></thead>
+            <thead><tr><th>التاريخ</th><th className="num">المبلغ المجرود</th><th>ملاحظة</th></tr></thead>
             <tbody>{mv.data!.counts.map((c: any) => <tr key={c.id}><td className="ltr">{dmy(c.count_date)}</td><td className="num">{money(c.total)}</td><td>{c.note}</td></tr>)}</tbody>
           </table>
         </Card>
@@ -144,7 +144,7 @@ function MoveForm({ dir, boxId, onClose, onSaved }: { dir: "in" | "out"; boxId: 
     } catch (e) { setErr((e as Error).message); }
   }
   return (
-    <Modal title={dir === "in" ? "مدخول للصندوق" : "مخروج من الصندوق"} onClose={onClose}>
+    <Modal title={dir === "in" ? "إيراد للصندوق" : "مصروف من الصندوق"} onClose={onClose}>
       <ErrorBox msg={err} />
       <div className="form">
         <Field label="الصندوق"><select value={f.box} disabled={!isBoss} onChange={(e) => setF({ ...f, box: Number(e.target.value) })}>
@@ -167,9 +167,9 @@ function TransferForm({ fromBox, boxes, onClose, onSaved }: { fromBox: number; b
   async function save() {
     try {
       const a = num(f.amount); if (a <= 0) throw new Error("المبلغ غير صحيح");
-      if (f.from === f.to) throw new Error("اختار صندوقين مختلفين");
+      if (f.from === f.to) throw new Error("اختر صندوقين مختلفين");
       must(await sb.from("box_transfers").insert({ from_box: f.from, to_box: f.to, move_date: f.date, amount: a, note: f.note || null, created_by: profile?.user_id }));
-      toast("تم إرسال التحويل — ينتظر تأكيد الاستلام"); onSaved();
+      toast("أُرسل التحويل، وهو في انتظار تأكيد الاستلام"); onSaved();
     } catch (e) { setErr((e as Error).message); }
   }
   const opts = [1, 2, 3].map((i) => <option key={i} value={i}>{boxes.find((b) => b.id === i)?.name_ar ?? ["", "صندوق القرارة", "صندوق الجزائر", "الصندوق العام"][i]}</option>);
@@ -181,9 +181,9 @@ function TransferForm({ fromBox, boxes, onClose, onSaved }: { fromBox: number; b
         <Field label="إلى"><select value={f.to} onChange={(e) => setF({ ...f, to: Number(e.target.value) })}>{opts}</select></Field>
         <Field label="التاريخ"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
         <Field label="المبلغ"><input className="num" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} autoFocus /></Field>
-        <Field label="ملاحظة (مع من بعثتها؟)"><input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+        <Field label="ملاحظة (مع من أُرسلت؟)"><input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
       </div>
-      <p className="small muted">المبلغ يخرج من الصندوق الأول دروك، ويدخل للثاني كي يضغطو «استلمت».</p>
+      <p className="small muted">يُخصم المبلغ من الصندوق المرسِل فورًا، ويُضاف إلى الصندوق المستقبِل بعد تأكيد «تم الاستلام».</p>
       <div className="row"><button className="btn" onClick={save}>إرسال</button></div>
     </Modal>
   );
@@ -201,11 +201,11 @@ function CountForm({ box, onClose, onSaved }: { box: any; onClose: () => void; o
     try {
       const den = Object.fromEntries(DENOMS.map((d) => [d, num(n[d])]));
       must(await sb.from("cash_counts").upsert({ box_id: box.id, count_date: date, denominations: den, total, note: note || null, created_by: profile?.user_id }, { onConflict: "box_id,count_date" }));
-      toast("تم حفظ العدّ ✓"); onSaved();
+      toast("تم حفظ الجرد ✓"); onSaved();
     } catch (e) { setErr((e as Error).message); }
   }
   return (
-    <Modal title={`عدّ ${box.name_ar}`} onClose={onClose}>
+    <Modal title={`جرد ${box.name_ar}`} onClose={onClose}>
       <ErrorBox msg={err} />
       <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
       <div className="denoms" style={{ marginTop: 10 }}>
@@ -216,11 +216,11 @@ function CountForm({ box, onClose, onSaved }: { box: any; onClose: () => void; o
         ))}
       </div>
       <div className={`alert ${Math.abs(diff) < 0.01 ? "ok" : "warn"}`} style={{ marginTop: 12 }}>
-        المعدود: <b className="ltr">{money(total)}</b> — رصيد البرنامج: <b className="ltr">{money(box.balance)}</b> —
+        المبلغ المجرود: <b className="ltr">{money(total)}</b> — الرصيد في البرنامج: <b className="ltr">{money(box.balance)}</b> —
         {Math.abs(diff) < 0.01 ? " الصندوق مطابق ✓" : <> الفرق: <b className="ltr">{money(diff)}</b></>}
       </div>
       <Field label="ملاحظة"><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-      <div className="row" style={{ marginTop: 12 }}><button className="btn" onClick={save}>حفظ العدّ</button></div>
+      <div className="row" style={{ marginTop: 12 }}><button className="btn" onClick={save}>حفظ الجرد</button></div>
     </Modal>
   );
 }

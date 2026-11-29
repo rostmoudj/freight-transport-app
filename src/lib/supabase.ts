@@ -32,19 +32,19 @@ export async function usersFn(body: Record<string, unknown>) {
 export function tr(msg: string): string {
   const m = msg ?? "";
   if (/duplicate key|unique constraint/i.test(m)) {
-    if (/manifests_number/.test(m)) return "رقم القائمة هذا موجود من قبل لنفس الاتجاه.";
-    if (/vehicles_code/.test(m)) return "هذا الكاميو موجود من قبل.";
-    if (/cash_counts/.test(m)) return "كاين عدّ لهذا الصندوق في نفس اليوم.";
-    if (/profiles_phone/.test(m)) return "رقم الهاتف هذا مسجل من قبل.";
-    return "هذه المعلومة موجودة من قبل (مكررة).";
+    if (/manifests_number/.test(m)) return "رقم القائمة هذا مستعمل مسبقًا في الاتجاه نفسه.";
+    if (/vehicles_code/.test(m)) return "هذه الشاحنة مسجّلة مسبقًا.";
+    if (/cash_counts/.test(m)) return "يوجد جرد لهذا الصندوق في اليوم نفسه.";
+    if (/profiles_phone/.test(m)) return "رقم الهاتف هذا مسجّل مسبقًا.";
+    return "هذه المعلومة موجودة مسبقًا (مكرّرة).";
   }
-  if (/row-level security|permission denied|not allowed/i.test(m)) return "ما عندكش الصلاحية لهذه العملية.";
-  if (/violates foreign key/i.test(m)) return "ما نقدروش نحذفو: كاين عمليات مربوطة بهذا السطر.";
-  if (/violates check constraint/i.test(m)) return "قيمة غير مقبولة، راجع الخانات.";
-  if (/invalid input syntax for type (numeric|integer)/i.test(m)) return "رقم غير صحيح في واحدة من الخانات.";
+  if (/row-level security|permission denied|not allowed/i.test(m)) return "ليست لديك صلاحية لإجراء هذه العملية.";
+  if (/violates foreign key/i.test(m)) return "تعذّر الحذف: توجد عمليات مرتبطة بهذا السطر.";
+  if (/violates check constraint/i.test(m)) return "قيمة غير مقبولة، يرجى مراجعة الخانات.";
+  if (/invalid input syntax for type (numeric|integer)/i.test(m)) return "يوجد رقم غير صحيح في إحدى الخانات.";
   if (/invalid input syntax for type date|date\/time/i.test(m)) return "تاريخ غير صحيح.";
-  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "ما كاينش اتصال بالإنترنت. عاود جرب.";
-  if (/JWT|token/i.test(m)) return "انتهت الجلسة، عاود ادخل.";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "لا يوجد اتصال بالإنترنت، يرجى إعادة المحاولة.";
+  if (/JWT|token/i.test(m)) return "انتهت الجلسة، يرجى تسجيل الدخول من جديد.";
   return m;
 }
 

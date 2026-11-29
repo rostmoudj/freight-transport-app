@@ -13,7 +13,7 @@ export default function Issues() {
   async function mark(id: string, status: string) { must(await sb.from("import_issues").update({ status }).eq("id", id)); reload(); }
   return (
     <Page title="ملاحظات الاستيراد">
-      <p className="muted">هذه الأخطاء والملاحظات لقيناها في ملفات Excel. البيانات دخلت كيما راهي، ما تبدل والو. صحح في البرنامج إذا لازم، ومن بعد علّم «صُححت».</p>
+      <p className="muted">هذه الأخطاء والملاحظات وُجدت في ملفات Excel، واستُوردت البيانات كما هي دون أي تعديل. صحّح ما يلزم في البرنامج، ثم اضغط «صُحّحت».</p>
       <div className="toolbar">
         <select value={cat} onChange={(e) => setCat(e.target.value)} style={{ maxWidth: 280 }}>
           <option value="">كل الأنواع ({(data ?? []).length})</option>
@@ -23,7 +23,7 @@ export default function Issues() {
           <button key={k} className={st === k ? "on" : ""} onClick={() => setSt(k)}>{l}</button>)}</div>
       </div>
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty>ما كاين حتى ملاحظة.</Empty> : (
+      {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد ملاحظات.</Empty> : (
         <div className="table-wrap"><table>
           <thead><tr><th>النوع</th><th>الملف / الورقة</th><th>المرجع</th><th>الملاحظة</th><th>الحالة</th><th /></tr></thead>
           <tbody>{rows.map((r: any) => (

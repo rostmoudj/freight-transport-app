@@ -5,7 +5,7 @@ import { must, sb } from "../lib/supabase";
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 const JOBS: Record<string, string> = { manager: "مسير", depot_agent: "عون مخزن", driver: "سائق", worker: "عامل", other: "أخرى" };
-const KINDS: Record<string, string> = { earned: "مستحق (خدم)", paid: "خلص", advance: "سلفة", repayment: "إرجاع سلفة", adjustment: "تسوية" };
+const KINDS: Record<string, string> = { earned: "مستحق (عمل)", paid: "دُفع له", advance: "سلفة", repayment: "إرجاع سلفة", adjustment: "تسوية" };
 
 export default function Employees() {
   const [open, setOpen] = useState<any>(null);
@@ -21,15 +21,15 @@ export default function Employees() {
         <Stat label="السائقين" value={rows.filter((e: any) => e.job === "driver").length} />
       </div>
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty>ما كاين حتى عامل.</Empty> : (
+      {loading ? <Loading /> : rows.length === 0 ? <Empty>لا يوجد عمال.</Empty> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>الإسم</th><th>الوظيفة</th><th>المخزن</th><th className="num">المستحق</th><th className="num">المدفوع</th><th className="num">الباقي له</th><th>الحالة</th></tr></thead>
+          <thead><tr><th>الاسم</th><th>الوظيفة</th><th>المخزن</th><th className="num">المستحق</th><th className="num">المدفوع</th><th className="num">المتبقي له</th><th>الحالة</th></tr></thead>
           <tbody>{rows.map((e: any) => (
             <tr key={e.id} className="click" onClick={() => setOpen(e)}>
               <td><b>{e.full_name}</b></td><td>{JOBS[e.job]}</td><td>{DEPOTS[e.depot_id] ?? "—"}</td>
               <td className="num">{money(e.earned)}</td><td className="num">{money(e.paid)}</td>
               <td className={`num ${e.balance > 0 ? "neg" : ""}`}><b>{money(e.balance)}</b></td>
-              <td>{e.is_active ? <Badge tone="ok">يخدم</Badge> : <Badge tone="muted">توقف</Badge>}</td>
+              <td>{e.is_active ? <Badge tone="ok">في الخدمة</Badge> : <Badge tone="muted">متوقف</Badge>}</td>
             </tr>))}</tbody>
         </table></div>
       )}
@@ -47,7 +47,7 @@ function EmployeeForm({ emp, onClose, onSaved }: { emp: any; onClose: () => void
     try {
       const row = { full_name: f.full_name, phone: f.phone || null, job: f.job, depot_id: f.depot_id ? Number(f.depot_id) : null,
         daily_wage: f.daily_wage === "" ? null : num(f.daily_wage), monthly_wage: f.monthly_wage === "" ? null : num(f.monthly_wage), is_active: f.is_active, notes: f.notes || null };
-      if (!row.full_name) throw new Error("الإسم مطلوب");
+      if (!row.full_name) throw new Error("الاسم مطلوب");
       must(emp ? await sb.from("employees").update(row).eq("id", emp.id) : await sb.from("employees").insert(row));
       toast("تم ✓"); onSaved();
     } catch (e) { setErr((e as Error).message); }
@@ -57,13 +57,13 @@ function EmployeeForm({ emp, onClose, onSaved }: { emp: any; onClose: () => void
     <Modal title={emp ? "تعديل عامل" : "عامل جديد"} onClose={onClose}>
       <ErrorBox msg={err} />
       <div className="form">
-        <Field label="الإسم الكامل"><input value={f.full_name} onChange={s("full_name")} /></Field>
+        <Field label="الاسم الكامل"><input value={f.full_name} onChange={s("full_name")} /></Field>
         <Field label="الهاتف"><input className="num" value={f.phone ?? ""} onChange={s("phone")} /></Field>
         <Field label="الوظيفة"><select value={f.job} onChange={s("job")}>{Object.entries(JOBS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         <Field label="المخزن"><select value={f.depot_id} onChange={s("depot_id")}><option value="">—</option><option value={1}>القرارة</option><option value={2}>الجزائر</option></select></Field>
         <Field label="الأجرة اليومية"><input className="num" value={f.daily_wage} onChange={s("daily_wage")} /></Field>
         <Field label="الأجرة الشهرية"><input className="num" value={f.monthly_wage} onChange={s("monthly_wage")} /></Field>
-        <Field label="الحالة"><select value={f.is_active ? "1" : "0"} onChange={(e) => setF({ ...f, is_active: e.target.value === "1" })}><option value="1">يخدم</option><option value="0">توقف</option></select></Field>
+        <Field label="الحالة"><select value={f.is_active ? "1" : "0"} onChange={(e) => setF({ ...f, is_active: e.target.value === "1" })}><option value="1">في الخدمة</option><option value="0">متوقف</option></select></Field>
         <Field label="ملاحظات"><input value={f.notes ?? ""} onChange={s("notes")} /></Field>
       </div>
       <div className="row" style={{ marginTop: 14 }}><button className="btn" onClick={save}>حفظ</button></div>
@@ -90,7 +90,7 @@ function EmployeeLedger({ emp, onClose, onEdit, onChanged }: { emp: any; onClose
     <Modal title={`حساب ${emp.full_name}`} onClose={onClose} wide>
       <div className="row" style={{ marginBottom: 10 }}><button className="btn sm ghost" onClick={onEdit}>تعديل المعلومات</button></div>
       <table>
-        <thead><tr><th>التاريخ</th><th>النوع</th><th>الأيام</th><th>ملاحظة</th><th className="num">المبلغ</th><th className="num">الباقي له</th></tr></thead>
+        <thead><tr><th>التاريخ</th><th>النوع</th><th>الأيام</th><th>ملاحظة</th><th className="num">المبلغ</th><th className="num">المتبقي له</th></tr></thead>
         <tbody>{(data ?? []).map((l: any) => { run += Number(l.amount); return (
           <tr key={l.id}><td className="ltr">{dmy(l.entry_date)}</td><td>{KINDS[l.kind]}</td><td className="num">{l.days ?? ""}</td><td>{l.note}</td>
             <td className={`num ${l.amount < 0 ? "neg" : "pos"}`}>{money(l.amount)}</td><td className="num"><b>{money(run)}</b></td></tr>); })}

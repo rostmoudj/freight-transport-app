@@ -79,7 +79,7 @@ export default function App() {
       <div className="login"><div className="login-art"><h2>Trans Speed</h2></div><div className="login-form"><form onSubmit={(e) => e.preventDefault()}>
         <h1>الحساب غير مفعّل</h1>
         <p className="muted">اتصل بالمدير لتفعيل حسابك.</p>
-        <button className="btn" onClick={signOut}>خروج</button>
+        <button className="btn" onClick={signOut}>تسجيل الخروج</button>
       </form></div></div>
     );
 
@@ -110,7 +110,7 @@ export default function App() {
             <b>{profile.full_name}</b>
             <small>{ROLES[profile.role]} · <span className="ltr">v{APP_VERSION}</span></small>
           </div>
-          <button className="icon-btn" onClick={signOut} title="خروج" aria-label="خروج"><Icon name="logout" size="sm" /></button>
+          <button className="icon-btn" onClick={signOut} title="تسجيل الخروج" aria-label="تسجيل الخروج"><Icon name="logout" size="sm" /></button>
         </div>
       </aside>
       {open && <div className="modal-bg" style={{ zIndex: 50 }} onClick={() => setOpen(false)} />}

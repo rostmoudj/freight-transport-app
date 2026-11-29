@@ -52,7 +52,7 @@ export function Badge({ tone, children }: { tone?: string; children: ReactNode }
   return <span className={`badge ${tone ?? ""}`}>{children}</span>;
 }
 
-export function Loading() { return <div className="loading"><span className="spinner" /> جاري التحميل…</div>; }
+export function Loading() { return <div className="loading"><span className="spinner" /> جارٍ التحميل…</div>; }
 export function ErrorBox({ msg }: { msg: string | null }) { return msg ? <div className="alert bad">{msg}</div> : null; }
 export function Empty({ children }: { children: ReactNode }) { return <div className="empty">{children}</div>; }
 

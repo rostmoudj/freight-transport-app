@@ -40,15 +40,15 @@ export default function Clients() {
       {accountOnly && (
         <div className="grid c3" style={{ marginBottom: 14 }}>
           <Stat label="مجموع ديون الزبائن" value={money(owed)} tone="bad" />
-          <Stat label="مجموع ما علينا لهم" value={money(-credit)} tone="ok" />
+          <Stat label="مجموع المستحق للزبائن" value={money(-credit)} tone="ok" />
           <Stat label="الصافي" value={money(owed + credit)} />
         </div>
       )}
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty>ما كاين حتى زبون.</Empty> : (
+      {loading ? <Loading /> : rows.length === 0 ? <Empty>لا يوجد زبائن.</Empty> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>الإسم</th><th>الهاتف</th><th>النوع</th><th className="num">رصيد 2025</th><th className="num">الرصيد</th><th>آخر حركة</th></tr></thead>
+            <thead><tr><th>الاسم</th><th>الهاتف</th><th>النوع</th><th className="num">رصيد 2025</th><th className="num">الرصيد</th><th>آخر حركة</th></tr></thead>
             <tbody>
               {rows.slice(0, 600).map((c: any) => (
                 <tr key={c.id} className="click" onClick={() => nav(`/clients/${c.id}`)}>
@@ -62,7 +62,7 @@ export default function Clients() {
               ))}
             </tbody>
           </table>
-          {rows.length > 600 && <div className="empty small">يظهر 600 من {rows.length} — استعمل البحث.</div>}
+          {rows.length > 600 && <div className="empty small">يظهر 600 من {rows.length} — استخدم البحث.</div>}
         </div>
       )}
       {adding && <ClientForm onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); reload(); nav(`/clients/${id}`); }} />}
@@ -88,7 +88,7 @@ export function ClientForm({ client, onClose, onSaved }: { client?: any; onClose
     <Modal title={client ? "تعديل الزبون" : "زبون جديد"} onClose={onClose}>
       <ErrorBox msg={err} />
       <div className="form">
-        <Field label="الإسم الكامل"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="الاسم الكامل"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="الهاتف"><input className="num" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
         <Field label="هاتف ثاني"><input className="num" value={f.phone2 ?? ""} onChange={(e) => setF({ ...f, phone2: e.target.value })} /></Field>
         <Field label="المدينة"><input value={f.city ?? ""} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>

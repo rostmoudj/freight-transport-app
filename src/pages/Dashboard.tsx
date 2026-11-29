@@ -34,7 +34,7 @@ export default function Dashboard() {
   if (profile?.role === "driver")
     return (
       <Page title={`مرحبا ${profile.full_name}`}>
-        <Card><p>من «الرحلات» تشوف الرحلات تاعك وتسجل المصاريف.</p><Link className="btn" to="/trips">الرحلات تاعي</Link></Card>
+        <Card><p>من صفحة «الرحلات» يمكنك الاطلاع على رحلاتك وتسجيل مصاريفها.</p><Link className="btn" to="/trips">رحلاتي</Link></Card>
       </Page>
     );
   if (loading) return <Loading />;
@@ -59,8 +59,8 @@ export default function Dashboard() {
         </div>
       )}
       <div className="grid c3" style={{ marginBottom: 14 }}>
-        <Stat label="مداخيل النقل هذا الشهر" value={money(data.monthTotal)} sub={`${data.monthCount} قائمة`} />
-        <Stat label="الديون غير المحصلة" value={money(data.debt)} tone="bad" sub={`${data.debtCount} كولي`} />
+        <Stat label="إيرادات النقل هذا الشهر" value={money(data.monthTotal)} sub={`${data.monthCount} قائمة`} />
+        <Stat label="الديون غير المحصلة" value={money(data.debt)} tone="bad" sub={`${data.debtCount} طرد`} />
         <Stat label="زبائن بالحساب (أكبر رصيد)" value={data.topClients[0] ? money(data.topClients[0].balance) : "—"} tone="warn"
           sub={data.topClients[0]?.name} />
       </div>
@@ -68,7 +68,7 @@ export default function Dashboard() {
         <Card title="آخر القوائم" extra={<Link to="/manifests" className="small">الكل ←</Link>}>
           <div className="table-wrap" style={{ boxShadow: "none" }}>
             <table>
-              <thead><tr><th>رقم</th><th>التاريخ</th><th>الاتجاه</th><th className="num">المجموع</th><th>غير موزع</th></tr></thead>
+              <thead><tr><th>رقم</th><th>التاريخ</th><th>الاتجاه</th><th className="num">المجموع</th><th>غير مسلَّم</th></tr></thead>
               <tbody>
                 {data.recent.map((m: any) => (
                   <tr key={m.id} className="click" onClick={() => nav(`/manifests/${m.id}`)}>

@@ -24,7 +24,7 @@ export default function Transfers() {
   const comm = rows.reduce((s: number, t: any) => s + Number(t.commission), 0);
 
   return (
-    <Page title="الحوالات (تحويل الدراهم)" actions={isStaff && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> حوالة جديدة</button>}>
+    <Page title="الحوالات المالية" actions={isStaff && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> حوالة جديدة</button>}>
       <div className="grid c3" style={{ marginBottom: 14 }}>
         <Stat label="حوالات لم تُدفع بعد" value={money(pend)} tone="warn" />
         <Stat label="العمولات (حسب الفلتر)" value={money(comm)} tone="ok" />
@@ -36,7 +36,7 @@ export default function Transfers() {
         <input placeholder="بحث بالاسم…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty>ما كاين حتى حوالة.</Empty> : (
+      {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد حوالات.</Empty> : (
         <div className="table-wrap"><table>
           <thead><tr><th>تاريخ الإيداع</th><th>من ← إلى</th><th>المودِع</th><th>المستفيد</th><th className="num">المبلغ</th>
             <th className="num">العمولة</th><th className="num">المدفوع</th><th>الحالة</th>{isStaff && <th />}</tr></thead>
@@ -66,7 +66,7 @@ function NewTransfer({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     try {
-      const a = num(f.amount); if (a <= 0 || !f.sender_name) throw new Error("الاسم والمبلغ مطلوبين");
+      const a = num(f.amount); if (a <= 0 || !f.sender_name) throw new Error("الاسم والمبلغ مطلوبان");
       const r = must(await sb.from("money_transfers").insert({ ...f, amount: a, from_depot: Number(f.from_depot), to_depot: Number(f.to_depot), note: f.note || null, created_by: profile?.user_id }).select("id").single());
       must(await sb.from("cash_movements").insert({ box_id: Number(f.from_depot), move_date: f.deposit_date, direction: "in", category: "transfer_in", amount: a, description: `حوالة من ${f.sender_name}`, ref_table: "money_transfers", ref_id: r.id, created_by: profile?.user_id }));
       toast("تم تسجيل الحوالة ✓"); onSaved();
@@ -79,7 +79,7 @@ function NewTransfer({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       <div className="form">
         <Field label="التاريخ"><input type="date" value={f.deposit_date} onChange={s("deposit_date")} /></Field>
         <Field label="الاتجاه"><select value={`${f.from_depot}-${f.to_depot}`} onChange={(e) => { const [a, b] = e.target.value.split("-"); setF({ ...f, from_depot: a, to_depot: b }); }}>
-          <option value="2-1">تودع في الجزائر ← تؤخذ في القرارة</option><option value="1-2">تودع في القرارة ← تؤخذ في الجزائر</option></select></Field>
+          <option value="2-1">تُودَع في الجزائر ← تُسحب في القرارة</option><option value="1-2">تُودَع في القرارة ← تُسحب في الجزائر</option></select></Field>
         <Field label="المودِع"><input value={f.sender_name} onChange={s("sender_name")} /></Field>
         <Field label="هاتف المودِع"><input className="num" value={f.sender_phone} onChange={s("sender_phone")} /></Field>
         <Field label="المستفيد"><input value={f.receiver_name} onChange={s("receiver_name")} /></Field>
@@ -113,7 +113,7 @@ function PayTransfer({ t, onClose, onSaved }: { t: any; onClose: () => void; onS
         <Field label="العمولة" hint="مثال: 250 على 100,000"><input className="num" value={commission} onChange={(e) => setCommission(e.target.value)} /></Field>
         <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
       </div>
-      <div className="alert info" style={{ marginTop: 10 }}>يُدفع للمستفيد: <b className="ltr">{money(paid)}</b> (من صندوق {DEPOTS[t.to_depot]})</div>
+      <div className="alert info" style={{ marginTop: 10 }}>المبلغ المدفوع للمستفيد: <b className="ltr">{money(paid)}</b> (من صندوق {DEPOTS[t.to_depot]})</div>
       <button className="btn green" onClick={save}>تأكيد الدفع</button>
     </Modal>
   );

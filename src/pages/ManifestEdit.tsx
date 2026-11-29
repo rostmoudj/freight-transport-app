@@ -153,7 +153,7 @@ export default function ManifestEdit() {
   }
 
   async function remove() {
-    if (!confirm("حذف القائمة وكل الكوليات تاعها؟")) return;
+    if (!confirm("حذف القائمة وجميع طرودها؟")) return;
     try { must(await sb.from("manifests").delete().eq("id", id!)); toast("تم الحذف"); nav("/manifests"); }
     catch (e) { setErr((e as Error).message); }
   }
@@ -188,14 +188,14 @@ export default function ManifestEdit() {
             </Field>
             <Field label="النوع">
               <select value={head.kind} onChange={(e) => setHead({ ...head, kind: e.target.value })}>
-                <option value="regular">عادية (كاميو الشركة)</option><option value="public">نقل عمومي</option><option value="course">كورسة</option>
+                <option value="regular">عادية (شاحنة الشركة)</option><option value="public">نقل عمومي</option><option value="course">رحلة خاصة</option>
               </select>
             </Field>
             {head.kind === "public" ? (<>
               <Field label="اسم الناقل"><input value={head.carrier_name} onChange={(e) => setHead({ ...head, carrier_name: e.target.value })} /></Field>
               <Field label="نسبة العمولة" hint="0.25 = 25%"><input className="num" value={head.commission_rate} onChange={(e) => setHead({ ...head, commission_rate: e.target.value })} /></Field>
             </>) : (<>
-              <Field label="الكاميو">
+              <Field label="الشاحنة">
                 <select value={head.vehicle_id} onChange={(e) => setHead({ ...head, vehicle_id: e.target.value })}>
                   <option value="">—</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.code}</option>)}
                 </select>
@@ -220,8 +220,8 @@ export default function ManifestEdit() {
       <div className="table-wrap lines-table keep">
         <table>
           <thead>
-            <tr><th>#</th><th style={{ minWidth: 190 }}>الإسم</th><th>العدد</th><th style={{ minWidth: 150 }}>التفاصيل</th>
-              <th className="num">المبلغ</th><th style={{ minWidth: 180 }}>الدفع</th><th>ملاحظة الدفع</th><th>الهاتف</th><th>وزعت</th><th className="no-print" /></tr>
+            <tr><th>#</th><th style={{ minWidth: 190 }}>الاسم</th><th>العدد</th><th style={{ minWidth: 150 }}>التفاصيل</th>
+              <th className="num">المبلغ</th><th style={{ minWidth: 180 }}>الدفع</th><th>ملاحظة الدفع</th><th>الهاتف</th><th>سُلِّم</th><th className="no-print" /></tr>
           </thead>
           <tbody>
             {lines.map((l, i) => (
@@ -254,7 +254,7 @@ export default function ManifestEdit() {
             ))}
           </tbody>
           <tfoot>
-            <tr><td colSpan={4}>{filled.length} كولي</td><td className="num">{money(total)}</td>
+            <tr><td colSpan={4}>{filled.length} طرد</td><td className="num">{money(total)}</td>
               <td colSpan={5}>
                 {Object.entries(PAY_MODES).map(([k, v]) => {
                   const s = filled.filter((l) => l.pay_mode === k).reduce((a, l) => a + num(l.amount), 0);

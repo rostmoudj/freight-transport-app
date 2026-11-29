@@ -24,23 +24,23 @@ export default function Debts() {
   return (
     <Page title="الديون" actions={<button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /> طباعة</button>}>
       <div className="grid c3" style={{ marginBottom: 14 }}>
-        <Stat label="كوليات مرفوعة (دين)" value={money(unpaid)} tone="bad" />
-        <Stat label="يدفع عند الوصول — لم يحصل" value={money(dest)} tone="warn" />
+        <Stat label="طرود آجلة الدفع (ديون)" value={money(unpaid)} tone="bad" />
+        <Stat label="تُدفع عند الوصول — لم تُحصَّل" value={money(dest)} tone="warn" />
         <Stat label="المجموع" value={money(unpaid + dest)} />
       </div>
       <div className="toolbar">
         <div className="seg">
-          {([["all", "الكل"], ["unpaid", "مرفوع"], ["destination", "عند الوصول"]] as const).map(([k, l]) =>
+          {([["all", "الكل"], ["unpaid", "آجل"], ["destination", "عند الوصول"]] as const).map(([k, l]) =>
             <button key={k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}>{l}</button>)}
         </div>
         <input placeholder="بحث بالاسم أو رقم القائمة…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty>ما كاين حتى دين 👍</Empty> : (
+      {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد ديون 👍</Empty> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>القائمة</th><th>التاريخ</th><th>الاتجاه</th><th>الإسم</th><th>العدد</th><th>التفاصيل</th>
-              <th>النوع</th><th className="num">المبلغ</th><th className="num">الباقي</th><th>الهاتف</th>{isStaff && <th className="no-print" />}</tr></thead>
+            <thead><tr><th>القائمة</th><th>التاريخ</th><th>الاتجاه</th><th>الاسم</th><th>العدد</th><th>التفاصيل</th>
+              <th>النوع</th><th className="num">المبلغ</th><th className="num">المتبقي</th><th>الهاتف</th>{isStaff && <th className="no-print" />}</tr></thead>
             <tbody>
               {rows.map((r: any) => (
                 <tr key={r.id}>
@@ -55,7 +55,7 @@ export default function Debts() {
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={8}>{rows.length} كولي</td><td className="num">{money(sum)}</td><td colSpan={isStaff ? 2 : 1} /></tr></tfoot>
+            <tfoot><tr><td colSpan={8}>{rows.length} طرد</td><td className="num">{money(sum)}</td><td colSpan={isStaff ? 2 : 1} /></tr></tfoot>
           </table>
         </div>
       )}
@@ -88,11 +88,11 @@ function PayForm({ item, onClose, onSaved }: { item: any; onClose: () => void; o
   return (
     <Modal title={`تحصيل: ${item.client_name}`} onClose={onClose}>
       <ErrorBox msg={err} />
-      <p className="muted">القائمة <span className="ltr">{item.number}/{item.line_no}</span> — الباقي <b className="ltr">{money(item.remaining)}</b></p>
+      <p className="muted">القائمة <span className="ltr">{item.number}/{item.line_no}</span> — المتبقي <b className="ltr">{money(item.remaining)}</b></p>
       <div className="form">
         <Field label="المبلغ المحصل"><input className="num" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus /></Field>
         <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label="يدخل لصندوق">
+        <Field label="يُضاف إلى صندوق">
           <select value={box} onChange={(e) => setBox(Number(e.target.value))} disabled={!isBoss && !!profile?.depot_id}>
             <option value={1}>صندوق القرارة</option><option value={2}>صندوق الجزائر</option><option value={3}>الصندوق العام</option>
           </select>
