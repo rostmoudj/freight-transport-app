@@ -1,5 +1,5 @@
 import { Icon } from "../lib/icons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DEPOTS, dmy, int, money, norm, num, phone, phoneField, phoneIn, today } from "../lib/fmt";
@@ -425,7 +425,7 @@ export default function ManifestEdit() {
   const OtherSelect = ({ l, i }: { l: Line; i: number }) => (
     <select className={`pay-other ${other(l) ? "on" : ""}`} aria-label="حالة أخرى للدفع" value={other(l)} disabled={ro}
       onChange={(e) => set(i, e.target.value ? { pay_mode: e.target.value, paid_amount: "" } : { pay_mode: "destination", paid_amount: "" })}>
-      <option value="">يُدفع في أحد المخزنين</option><option value="unpaid">دين</option><option value="account">على الحساب</option><option value="free">دون مبلغ</option>
+      <option value="">حالة أخرى…</option><option value="unpaid">دين</option><option value="account">على الحساب</option><option value="free">دون مبلغ</option>
     </select>);
   const st = {
     clients: filled.length,
@@ -473,14 +473,28 @@ export default function ManifestEdit() {
     const exp = f.amount, a = num(l.amount);
     return a > exp * 3 || a < exp / 3 ? exp : null;
   };
-  const AmountBox = ({ l, i, w }: { l: Line; i: number; w?: number }) => {
+  /** everything that is not a box of the line, shown on one tidy row under it (computer and tablet) */
+  const Extras = (l: Line, i: number) => {
+    const u = usual(l), brief = BriefRow({ l, i }), wa = WaBtn(l);
+    const isNew = !!(l.client_name && !l.client_id);
+    if (!isNew && !l.code && !wa && !l.sug && u === null && !brief) return null;
+    return (<>
+      {isNew && <small className="new-client">زبون جديد</small>}
+      {l.code && <button type="button" className="parcel-code" title="طباعة وصل هذا الزبون" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span>{Marks(l)}</button>}
+      {wa}
+      {l.sug && <span className="bchip info"><Icon name="info" size="sm" /> المبلغ مقترح: {l.sug === "client" ? "سعر هذا الزبون" : "السعر المعتاد"}</span>}
+      {u !== null && <span className="bchip warn"><Icon name="alert" size="sm" /> المبلغ بعيد عن المعتاد <span className="ltr">{money(u)}</span></span>}
+      {brief}
+    </>);
+  };
+  const AmountBox = ({ l, i, w, bare }: { l: Line; i: number; w?: number; bare?: boolean }) => {
     const u = usual(l);
     return (<>
       <input className={`num amount ${l.sug ? "sug" : ""}`} inputMode="decimal" aria-label="المبلغ" placeholder="عند التوزيع" value={l.amount} disabled={ro}
         title={l.sug ? "سعر مقترح من ذاكرة الأسعار — يمكنك تغييره" : undefined}
         onChange={(e) => set(i, { amount: e.target.value })} style={w ? { width: w } : undefined} />
-      {l.sug && <small className="sug-hint"><Icon name="info" size="sm" /> {l.sug === "client" ? "سعر هذا الزبون" : "السعر المعتاد"}</small>}
-      {u !== null && <small className="price-warn"><Icon name="alert" size="sm" /> المعتاد <span className="ltr">{money(u)}</span></small>}
+      {!bare && l.sug && <small className="sug-hint"><Icon name="info" size="sm" /> {l.sug === "client" ? "سعر هذا الزبون" : "السعر المعتاد"}</small>}
+      {!bare && u !== null && <small className="price-warn"><Icon name="alert" size="sm" /> المعتاد <span className="ltr">{money(u)}</span></small>}
     </>);
   };
   /** chips under the client name: old debt, account balance, his last shipments («عاود») */
@@ -634,15 +648,11 @@ export default function ManifestEdit() {
               <th className="num">المبلغ</th><th>الهاتف</th><th className="no-print" /></tr>
           </thead>
           <tbody>
-            {lines.map((l, i) => (
-              <tr key={l.uid}>
+            {lines.map((l, i) => { const extra = Extras(l, i); return (<Fragment key={l.uid}>
+              <tr className={extra ? "has-extra" : ""}>
                 <td className="num muted">{i + 1}</td>
                 <td>
                   <ClientPicker clients={clients} ariaLabel={`اسم الزبون، السطر ${i + 1}`} placeholder="اسم الزبون" value={l.client_name} disabled={ro} onChange={(v) => set(i, { client_name: v })} />
-                  {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}
-                  {l.code && <button type="button" className="parcel-code" title="طباعة وصل هذا الزبون" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span>{Marks(l)}</button>}
-                  {WaBtn(l)}
-                  {BriefRow({ l, i })}
                 </td>
                 <td><input aria-label="العدد" value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} style={{ width: 70 }} /></td>
                 <td>{ItemBox({ l, i })}</td>
@@ -656,7 +666,7 @@ export default function ManifestEdit() {
                   </td>))}
                 <td className="c"><button type="button" className={`dlv-chip ${l.delivered ? "on" : ""}`} disabled={ro} onClick={() => set(i, { delivered: !l.delivered })}
                   aria-pressed={l.delivered}>{l.delivered ? "وُزِّعت" : "لم تُوزَّع"}</button></td>
-                <td className="amt-cell">{AmountBox({ l, i, w: 110 })}</td>
+                <td className="amt-cell">{AmountBox({ l, i, w: 110, bare: true })}</td>
                 <td><input className="num" inputMode="tel" aria-label="الهاتف" value={phoneField(l.phone)} disabled={ro} onChange={(e) => set(i, { phone: phoneIn(e.target.value) })} style={{ width: 120 }} /></td>
                 <td className="no-print">
                   {!ro && (l.client_name || l.amount) && (
@@ -664,7 +674,8 @@ export default function ManifestEdit() {
                   )}
                 </td>
               </tr>
-            ))}
+              {extra && <tr className="line-extra"><td /><td colSpan={9}><div className="extra-row">{extra}</div></td></tr>}
+            </Fragment>); })}
           </tbody>
           <tfoot>
             <tr><td colSpan={4}>عدد الزبائن: {filled.length}</td>
