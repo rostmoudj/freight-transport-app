@@ -46,8 +46,9 @@ export default function Dashboard() {
   if (!data) return <ErrorBox msg={error} />;
 
   return (
-    <Page title="الرئيسية" actions={can("manifests.create") && <Link className="btn" to="/manifests/new"><Icon name="plus" size="sm" /> رحلة جديدة</Link>}>
+    <Page title="الرئيسية">
       <ErrorBox msg={error} />
+      <QuickActions />
       {data.boxes.length > 0 && (
         <div className="boxes" style={{ marginBottom: 14 }}>
           {data.boxes.map((b: any) => (
@@ -99,5 +100,28 @@ export default function Dashboard() {
         </Card>
       </div>
     </Page>
+  );
+}
+
+/** big buttons for the daily work, only those the user is allowed to use */
+function QuickActions() {
+  const { can } = useAuth();
+  const items: { to: string; t: string; d: string; ico: any; c: string; ok: boolean }[] = [
+    { to: "/manifests/new", t: "رحلة جديدة", d: "تسجيل طرود الزبائن", ico: "plus", c: "#e9a21a", ok: can("manifests.create") },
+    { to: "/scan", t: "مسح الطرود", d: "تحميل، وصول، تسليم", ico: "qr", c: "#0f766e", ok: can("parcels.scan") || can("manifests.edit") },
+    { to: "/deliver", t: "التسليم", d: "زبون جاء يأخذ طروده", ico: "hand", c: "#16a34a", ok: can("parcels.scan") || can("manifests.edit") },
+    { to: "/debts", t: "تحصيل دين", d: "زبون جاء يدفع", ico: "coins", c: "#e5484d", ok: can("debts.collect") },
+    { to: "/today", t: "ملخص اليوم", d: "الصناديق والطرود المنتظرة", ico: "sun", c: "#f59e0b", ok: can("cash.view") || can("manifests.view") },
+  ];
+  const list = items.filter((x) => x.ok);
+  if (!list.length) return null;
+  return (
+    <div className="quick-actions">
+      {list.map((x) => (
+        <Link key={x.to} to={x.to} className="qa" style={{ ["--c" as string]: x.c }}>
+          <span className="qa-ico"><Icon name={x.ico} /></span>
+          <span><b>{x.t}</b><small>{x.d}</small></span>
+        </Link>))}
+    </div>
   );
 }

@@ -9,6 +9,7 @@ import { FORMATS, printReceipts, printRoadSheet, type ReceiptFormat } from "../l
 import { TripDetail, TripForm } from "./Trips";
 import { ClientPicker } from "../lib/ClientPicker";
 import { PriceBook, itemKey, type PriceRow } from "../lib/prices";
+import { parcelMessage, waLink } from "../lib/wa";
 
 type Line = {
   id?: string; uid: string; line_no: number; client_id: string | null; client_name: string; phone: string;
@@ -164,6 +165,12 @@ export default function ManifestEdit() {
   useEffect(() => {
     if (!isNew) return;
     nextNumber(Number(head.from_depot)).then((n) => setHeadRaw((h: any) => ({ ...h, number: n }))).catch(() => {});
+    // same truck and driver as the last trip in this direction
+    sb.from("manifests").select("vehicle_id,driver_id,kind").eq("from_depot", Number(head.from_depot)).not("created_by", "is", null)
+      .order("manifest_date", { ascending: false }).order("created_at", { ascending: false }).limit(1).then((r) => {
+        const m = r.data?.[0];
+        if (m) setHeadRaw((h: any) => (h.vehicle_id || h.driver_id ? h : { ...h, vehicle_id: m.vehicle_id ?? "", driver_id: m.driver_id ?? "" }));
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isNew, head.from_depot]);
 
@@ -346,6 +353,35 @@ export default function ManifestEdit() {
     if (version.current !== startVersion) window.setTimeout(() => { save(); }, 400);
   }
 
+  // unsaved edits survive a lost connection or a closed page: kept in this device until they reach the server
+  const draftKey = () => `ts-draft-${tripRef.current ?? "new"}`;
+  const [draft, setDraft] = useState<{ at: number; head: any; lines: Line[]; removed: string[] } | null>(null);
+  useEffect(() => {
+    try {
+      if (saveState === "error" || (saveState === "pending" && !navigator.onLine)) localStorage.setItem(draftKey(), JSON.stringify({ at: Date.now(), ...live.current }));
+      else if (saveState === "saved") { localStorage.removeItem(draftKey()); localStorage.removeItem("ts-draft-new"); }
+    } catch { /* storage full or blocked */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saveState, lines, head]);
+  useEffect(() => {
+    if (loading) return;
+    try { const d = localStorage.getItem(draftKey()); if (d) setDraft(JSON.parse(d)); } catch { /* */ }
+    const back = () => { if (version.current !== savedVersion.current) save(); };
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
+  function restoreDraft() {
+    if (!draft) return;
+    remember();
+    setHeadRaw(draft.head);
+    setLinesRaw(draft.lines);
+    setRemovedRaw((draft.removed ?? []).filter((x) => orig.current.has(x)));
+    setDraft(null);
+    toast("استُرجعت التعديلات وستُحفظ الآن");
+  }
+  function dropDraft() { try { localStorage.removeItem(draftKey()); } catch { /* */ } setDraft(null); }
+
   // autosave: a moment after the last edit
   useEffect(() => {
     if (loading || saveState !== "pending" || !canWrite || locked) return;
@@ -476,6 +512,21 @@ export default function ManifestEdit() {
     {l.loaded_at && <span className="mark-ok" title={`حُمِّل ${dmy(l.loaded_at.slice(0, 10))}`}><Icon name="truck" size="sm" /></span>}
     {l.arrived_at && <span className="mark-ok" title={`وصل ${dmy(l.arrived_at.slice(0, 10))}`}><Icon name="pin" size="sm" /></span>}
   </>);
+  /** Enter goes to the next box (name → count → item → amount → phone → next line) */
+  const enterNext = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "Enter" || e.defaultPrevented || e.shiftKey || (e.target as HTMLElement).tagName !== "INPUT") return;
+    const root = e.currentTarget, el = e.target as HTMLInputElement;
+    const boxes = () => Array.from(root.querySelectorAll<HTMLInputElement>("input:not([disabled]):not([type=checkbox])")).filter((x) => x.offsetParent !== null);
+    const k = boxes().indexOf(el);
+    if (k < 0) return;
+    e.preventDefault();
+    requestAnimationFrame(() => { const n = boxes()[k + 1]; if (n) { n.focus(); n.select(); } });
+  };
+  /** WhatsApp message to the client about this parcel */
+  const waOf = (l: Line) => waLink(l.phone, parcelMessage(
+    { client: l.client_name, qty: l.qty_text, details: l.details, code: l.code, due: ["destination", "unpaid", "unknown"].includes(l.pay_mode) ? Math.max(num(l.amount) - num(l.paid_amount), 0) : 0 },
+    { number: head.number, from: Number(head.from_depot), to: Number(head.to_depot) }, settings.company.name_ar));
+  const WaBtn = (l: Line) => { const u = l.client_name && l.phone ? waOf(l) : null; return u ? <a className="parcel-code wa" href={u} target="_blank" rel="noreferrer" title="إرسال رسالة واتساب للزبون"><Icon name="chat" size="sm" /> واتساب</a> : null; };
   const ItemBox = ({ l, i, big }: { l: Line; i: number; big?: boolean }) => (
     <ClientPicker clients={items} value={l.details} disabled={ro} big={big} ariaLabel="التفاصيل" placeholder="السلعة" className="item-input" keyOf={itemKey} segmented
       onChange={(v) => set(i, { details: v })} newText={null}
@@ -506,6 +557,10 @@ export default function ManifestEdit() {
           {truck && <> — <span className="ltr">{truck}</span></>}</p>
       </div>
       <ErrorBox msg={err} />
+      {draft && !ro && <div className="alert warn no-print draft-bar">
+        <span>توجد تعديلات على هذه الرحلة لم تصل إلى الخادم ({new Date(draft.at).toLocaleString("fr-DZ", { hour12: false })}).</span>
+        <span className="row"><button className="btn sm" onClick={restoreDraft}>استرجاعها</button><button className="btn sm ghost" onClick={dropDraft}>تجاهلها</button></span>
+      </div>}
       {locked && <div className="alert warn no-print">هذه الرحلة مقفلة لأنها أقدم من {lockDays} يومًا. يمكن تعديلها لمن يملك صلاحية «تعديل الرحلات المقفلة».</div>}
 
       <div className="trip-stats no-print">
@@ -571,7 +626,7 @@ export default function ManifestEdit() {
       </div>}
 
       {/* computer & tablet: the same columns as the paper sheet */}
-      <div className="table-wrap lines-table keep sheet">
+      <div className="table-wrap lines-table keep sheet" onKeyDown={enterNext}>
         <table>
           <thead>
             <tr><th>الرقم</th><th style={{ minWidth: 180 }}>الإسم</th><th>العدد</th><th style={{ minWidth: 150 }}>التفاصيل</th>
@@ -586,6 +641,7 @@ export default function ManifestEdit() {
                   <ClientPicker clients={clients} ariaLabel={`اسم الزبون، السطر ${i + 1}`} placeholder="اسم الزبون" value={l.client_name} disabled={ro} onChange={(v) => set(i, { client_name: v })} />
                   {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}
                   {l.code && <button type="button" className="parcel-code" title="طباعة وصل هذا الزبون" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span>{Marks(l)}</button>}
+                  {WaBtn(l)}
                   {BriefRow({ l, i })}
                 </td>
                 <td><input aria-label="العدد" value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} style={{ width: 70 }} /></td>
@@ -620,7 +676,7 @@ export default function ManifestEdit() {
       </div>
 
       {/* phone: one card per client */}
-      <div className="line-cards">
+      <div className="line-cards" onKeyDown={enterNext}>
         {lines.map((l, i) => (
           <div key={l.uid} className={`line-card ${l.delivered ? "dlv" : ""}`}>
             <div className="lc-top">
@@ -630,6 +686,7 @@ export default function ManifestEdit() {
             </div>
             {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}
             {l.code && <button type="button" className="parcel-code" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span>{Marks(l)} · طباعة الوصل</button>}
+            {WaBtn(l)}
             {BriefRow({ l, i })}
             <div className="lc-grid">
               <label>العدد<input value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} /></label>

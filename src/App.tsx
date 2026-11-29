@@ -21,12 +21,17 @@ const Issues = lazy(() => import("./pages/Issues"));
 const Track = lazy(() => import("./pages/Track"));
 const Prices = lazy(() => import("./pages/Prices"));
 const Scan = lazy(() => import("./pages/Scan"));
+const Deliver = lazy(() => import("./pages/Deliver"));
+const Today = lazy(() => import("./pages/Today"));
 import WhatsNew, { APP_VERSION } from "./pages/WhatsNew";
+import { QuickSearch } from "./lib/QuickSearch";
 
 type Item = { to: string; label: string; ico: IconName; color: string; perm?: string | string[]; admin?: boolean };
 const NAV: Item[] = [
   { to: "/", label: "الرئيسية", ico: "home", color: "#3b82f6" },
   { to: "/manifests", label: "الرحلات", ico: "truck", color: "#e9a21a", perm: "manifests.view" },
+  { to: "/deliver", label: "التسليم", ico: "hand", color: "#16a34a", perm: ["parcels.scan", "manifests.edit"] },
+  { to: "/today", label: "ملخص اليوم", ico: "sun", color: "#f59e0b", perm: ["cash.view", "manifests.view"] },
   { to: "/scan", label: "مسح الطرود", ico: "qr", color: "#0f766e", perm: ["parcels.scan", "manifests.edit"] },
   { to: "/prices", label: "قائمة الأسعار", ico: "coins", color: "#7c3aed", perm: ["manifests.view", "manifests.edit"] },
   { to: "/clients", label: "الزبائن", ico: "users", color: "#8b5cf6", perm: "clients.view" },
@@ -41,7 +46,7 @@ const ADMIN: Item[] = [
   { to: "/import", label: "استيراد البيانات", ico: "upload", color: "#06b6d4", admin: true },
   { to: "/settings", label: "الإعدادات", ico: "sliders", color: "#64748b", perm: ["settings.edit", "employees.edit"] },
 ];
-const BOTTOM = ["/", "/manifests", "/scan", "/clients", "/cash", "/trips"];
+const BOTTOM = ["/", "/manifests", "/scan", "/deliver", "/cash", "/trips"];
 
 /** on phones, tables turn into cards: copy each column title into its cells */
 function useCardLabels(ref: React.RefObject<HTMLElement>, key: string) {
@@ -89,6 +94,29 @@ export default function App() {
   const loc = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => setOpen(false), [loc.pathname]);
+  // search everything with Ctrl+K
+  const [qs, setQs] = useState(false);
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setQs(true); } };
+    window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f);
+  }, []);
+  // simple mode: bigger text and buttons, fewer advanced things
+  const [simple, setSimple] = useState(() => { try { return localStorage.getItem("ts-simple") === "1"; } catch { return false; } });
+  useEffect(() => { document.documentElement.classList.toggle("simple", simple); try { localStorage.setItem("ts-simple", simple ? "1" : "0"); } catch { /* */ } }, [simple]);
+  // «install the app» button (Android / computer Chrome)
+  const [installEvt, setInstallEvt] = useState<any>(null);
+  useEffect(() => {
+    const f = (e: Event) => { e.preventDefault(); setInstallEvt(e); };
+    window.addEventListener("beforeinstallprompt", f);
+    return () => window.removeEventListener("beforeinstallprompt", f);
+  }, []);
+  // network state
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener("online", on); window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+  }, []);
   useCardLabels(mainRef, loc.pathname + (profile?.role ?? "") + (loading ? ":l" : ":r") + (loadError ? ":e" : ""));
 
   // public parcel tracking (QR on the receipt) — no account needed
@@ -125,13 +153,16 @@ export default function App() {
           <span className="mark"><Icon name="truck" /></span>
           <div><b>Trans Speed</b><small>نقل البضائع حلوى</small></div>
         </div>
+        {installEvt && <button className="side-install" onClick={async () => { installEvt.prompt(); await installEvt.userChoice; setInstallEvt(null); }}>
+          <Icon name="upload" size="sm" /> تثبيت التطبيق على هذا الجهاز</button>}
+        <button className="side-search" onClick={() => setQs(true)}><Icon name="search" size="sm" /><span>بحث: زبون، رحلة، طرد…</span><kbd>Ctrl K</kbd></button>
         <nav className="nav">
           {nav.map((i) => (
             <NavLink key={i.to} to={i.to} end={i.to === "/"} title={i.label} style={{ ["--c" as string]: i.color }}><span className="nav-ico"><Icon name={i.ico} /></span><span>{i.label}</span></NavLink>
           ))}
-          {admin.length > 0 && <div className="grp">الإدارة</div>}
+          {admin.length > 0 && <div className="grp adv">الإدارة</div>}
           {admin.map((i) => (
-            <NavLink key={i.to} to={i.to} title={i.label} style={{ ["--c" as string]: i.color }}><span className="nav-ico"><Icon name={i.ico} /></span><span>{i.label}</span></NavLink>
+            <NavLink key={i.to} to={i.to} className="adv" title={i.label} style={{ ["--c" as string]: i.color }}><span className="nav-ico"><Icon name={i.ico} /></span><span>{i.label}</span></NavLink>
           ))}
         </nav>
         <div className="me">
@@ -140,6 +171,7 @@ export default function App() {
             <b>{profile.full_name}</b>
             <small>{ROLES[profile.role]} · <span className="ltr">v{APP_VERSION}</span></small>
           </div>
+          <button className={`icon-btn ${simple ? "on" : ""}`} onClick={() => setSimple(!simple)} title={simple ? "إلغاء الوضع المبسّط" : "الوضع المبسّط: خط أكبر وأزرار أكبر"} aria-label="الوضع المبسّط" aria-pressed={simple}><Icon name="text" size="sm" /></button>
           <button className="icon-btn" onClick={signOut} title="تسجيل الخروج" aria-label="تسجيل الخروج"><Icon name="logout" size="sm" /></button>
         </div>
       </aside>
@@ -152,8 +184,11 @@ export default function App() {
             <b>{current?.label ?? "Trans Speed"}</b>
             <small>Trans Speed · نقل البضائع حلوى</small>
           </div>
+          <button className="icon-btn" onClick={() => setQs(true)} aria-label="بحث"><Icon name="search" /></button>
           <span className="avatar" style={{ width: 32, height: 32, fontSize: 13 }}>{initials}</span>
         </div>
+        {!online && <div className="offline-bar"><Icon name="wifiOff" size="sm" /> لا يوجد اتصال بالإنترنت — ما تكتبه يبقى في الصفحة ويُحفظ وحده عند عودة الاتصال.</div>}
+        <QuickSearch open={qs} onClose={() => setQs(false)} canDeliver={has("parcels.scan") || has("manifests.edit")} />
         <main ref={mainRef}>
           <WhatsNew />
           <SectionCtx.Provider value={current ? { ico: current.ico, color: current.color } : null}>
@@ -175,6 +210,8 @@ export default function App() {
             <Route path="/issues" element={<Issues />} />
             <Route path="/prices" element={<Prices />} />
             <Route path="/scan" element={<Scan />} />
+            <Route path="/deliver" element={<Deliver />} />
+            <Route path="/today" element={<Today />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>)}
           </Suspense>
