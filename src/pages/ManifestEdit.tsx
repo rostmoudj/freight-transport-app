@@ -6,6 +6,7 @@ import { DEPOTS, dmy, int, money, norm, num, phone, phoneField, phoneIn, today }
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Card, Empty, ErrorBox, Field, Loading, Page, Stat, toast, useAsync } from "../lib/ui";
 import { TripDetail, TripForm } from "./Trips";
+import { ClientPicker } from "../lib/ClientPicker";
 
 type Line = {
   id?: string; uid: string; line_no: number; client_id: string | null; client_name: string; phone: string;
@@ -141,7 +142,6 @@ export default function ManifestEdit() {
     clients.forEach((c) => m.set(c.norm_name ?? norm(c.name), c));
     return m;
   }, [clients]);
-  const datalist = useMemo(() => <datalist id="clients">{clients.map((c) => <option key={c.id} value={c.name} />)}</datalist>, [clients]);
 
   const [tab, setTab] = useState<"lines" | "driver">("lines");
   const set = (i: number, patch: Partial<Line>) => {
@@ -439,7 +439,6 @@ export default function ManifestEdit() {
         </fieldset>
       </details>
 
-      {datalist}
       {/* computer & tablet: the same columns as the paper sheet */}
       <div className="table-wrap lines-table keep sheet">
         <table>
@@ -453,7 +452,7 @@ export default function ManifestEdit() {
               <tr key={l.uid}>
                 <td className="num muted">{i + 1}</td>
                 <td>
-                  <input list="clients" aria-label={`اسم الزبون، السطر ${i + 1}`} value={l.client_name} disabled={ro} onChange={(e) => set(i, { client_name: e.target.value })} />
+                  <ClientPicker clients={clients} ariaLabel={`اسم الزبون، السطر ${i + 1}`} placeholder="اسم الزبون" value={l.client_name} disabled={ro} onChange={(v) => set(i, { client_name: v })} />
                   {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}
                 </td>
                 <td><input aria-label="العدد" value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} style={{ width: 70 }} /></td>
@@ -493,7 +492,7 @@ export default function ManifestEdit() {
           <div key={l.uid} className={`line-card ${l.delivered ? "dlv" : ""}`}>
             <div className="lc-top">
               <span className="lc-no">{i + 1}</span>
-              <input list="clients" aria-label="اسم الزبون" placeholder="اسم الزبون" value={l.client_name} disabled={ro} onChange={(e) => set(i, { client_name: e.target.value })} />
+              <ClientPicker big clients={clients} ariaLabel="اسم الزبون" placeholder="اسم الزبون" value={l.client_name} disabled={ro} onChange={(v) => set(i, { client_name: v })} />
               {!ro && (l.client_name || l.amount) && <button className="icon-btn" aria-label="حذف السطر" onClick={() => delLine(i, l)}><Icon name="x" size="sm" /></button>}
             </div>
             {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}

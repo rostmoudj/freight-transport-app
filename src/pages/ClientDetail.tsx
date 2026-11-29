@@ -4,7 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { PAY_MODES, dmy, money, norm, num, phone, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
-import { attempt, Badge, Btn, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
+import { attempt, Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 import { ClientForm } from "./Clients";
 
 const KINDS: Record<string, string> = { charge: "عليه", payment: "دفعة", adjustment: "تسوية", advance: "سلفة", purchase: "شراء منه" };
@@ -174,10 +174,16 @@ function MergeForm({ client, onClose, onDone }: { client: any; onClose: () => vo
     <Modal title={`دمج «${client.name}» مع…`} onClose={onClose}>
       <p className="muted small">يُستخدم عندما يُكتب اسم الزبون نفسه بأكثر من طريقة (مثلًا: ويرو محمد / ويروا محمد).</p>
       <ErrorBox msg={err} />
-      <input placeholder="ابحث عن الزبون الصحيح…" value={q} onChange={(e) => search(e.target.value)} autoFocus />
-      <table style={{ marginTop: 8 }}><tbody>
-        {list.map((c) => <tr key={c.id} className="click" onClick={() => doMerge(c)}><td>{c.name}</td><td className="ltr">{phone(c.phone)}</td></tr>)}
-      </tbody></table>
+      <input placeholder="اكتب حرفين أو أكثر من اسم الزبون الصحيح…" value={q} onChange={(e) => search(e.target.value)} autoFocus />
+      {list.length > 0 && <div className="ac-inline">
+        {list.map((c) => (
+          <button type="button" key={c.id} className="ac-item" onClick={() => doMerge(c)}>
+            <span className="ac-av">{c.name.trim().slice(0, 1)}</span>
+            <span className="ac-main"><b>{c.name}</b>{c.phone && <small className="ltr">{phone(c.phone)}</small>}</span>
+            <span className="ac-tag"><Icon name="merge" size="sm" /> دمج</span>
+          </button>))}
+      </div>}
+      {q.length >= 2 && list.length === 0 && <Empty icon="search">لا يوجد زبون بهذا الاسم.</Empty>}
     </Modal>
   );
 }
