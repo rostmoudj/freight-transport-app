@@ -2,15 +2,27 @@ import { Icon } from "./icons";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { IconName } from "./icons";
 
+const PAGE_CACHE = new Map<string, unknown>();
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
-  const [data, setData] = useState<T | null>(null);
+  // the same page with the same filters opens at once with what it showed last time, then refreshes quietly
+  let key = "";
+  try { key = window.location.pathname + window.location.search + "|" + fn.toString().length + "|" + JSON.stringify(deps); } catch { key = ""; }
+  const cached = key && PAGE_CACHE.has(key) ? (PAGE_CACHE.get(key) as T) : null;
+  const [data, setData] = useState<T | null>(cached);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(cached === null);
   const seq = useRef(0);
   const run = useCallback(async () => {
     const my = ++seq.current;           // only the latest request may write its result
-    setLoading(true); setError(null);
-    try { const r = await fn(); if (my === seq.current) setData(r); }
+    const k = key;
+    const have = k && PAGE_CACHE.has(k);
+    if (have) { setData(PAGE_CACHE.get(k) as T); setLoading(false); } else setLoading(true);
+    setError(null);
+    try {
+      const r = await fn();
+      if (my === seq.current) setData(r);
+      if (k) { PAGE_CACHE.set(k, r); if (PAGE_CACHE.size > 60) PAGE_CACHE.delete(PAGE_CACHE.keys().next().value as string); }
+    }
     catch (e) { if (my === seq.current) setError((e as Error).message); }
     if (my === seq.current) setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -50,26 +50,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(s);
     setLoadError(null);
     if (!s) { setProfile(null); setPerms(new Set()); setLoading(false); return; }
+    // open at once with what this device remembers for this user, then check with the server
+    const key = `ts-boot-${s.user.id}`;
+    let booted = false;
     try {
-      const { data, error } = await sb.from("profiles").select("*").eq("user_id", s.user.id).maybeSingle();
-      if (error) throw error;
-      const p = (data as Profile) ?? null;
-      setProfile(p);
-      if (p && p.role !== "admin") {
-        const r = await sb.from("role_permissions").select("perm").eq("role", p.role);
-        if (r.error) throw r.error;
-        setPerms(new Set((r.data ?? []).map((x: any) => x.perm)));
-      }
-      setSettings(await loadSettings());
+      const b = JSON.parse(localStorage.getItem(key) ?? "null");
+      if (b?.profile) { setProfile(b.profile); setPerms(new Set(b.perms ?? [])); setSettings({ ...DEFAULT_SETTINGS, ...b.settings }); setLoading(false); booted = true; }
+    } catch { /* */ }
+    try {
+      const [pr, rp, st] = await Promise.all([
+        sb.from("profiles").select("*").eq("user_id", s.user.id).maybeSingle(),
+        sb.from("role_permissions").select("role,perm"),
+        loadSettings(),
+      ]);
+      if (pr.error) throw pr.error;
+      if (rp.error) throw rp.error;
+      const p = (pr.data as Profile) ?? null;
+      const list = p && p.role !== "admin" ? (rp.data ?? []).filter((x: any) => x.role === p.role).map((x: any) => x.perm) : [];
+      setProfile(p); setPerms(new Set(list)); setSettings(st);
+      try { if (p) localStorage.setItem(key, JSON.stringify({ profile: p, perms: list, settings: st })); else localStorage.removeItem(key); } catch { /* */ }
     } catch (e) {
-      setLoadError("تعذّر الاتصال بالخادم. تحقّق من الإنترنت ثم أعد المحاولة.");
+      if (!booted) setLoadError("تعذّر الاتصال بالخادم. تحقّق من الإنترنت ثم أعد المحاولة.");
     }
     setLoading(false);
   }
 
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => load(data.session));
-    const { data: sub } = sb.auth.onAuthStateChange((ev, s) => { if (ev !== "TOKEN_REFRESHED") load(s); });
+    const { data: sub } = sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT" || ev === "USER_UPDATED") load(s); });
     return () => sub.subscription.unsubscribe();
   }, []);
 

@@ -5,7 +5,7 @@ import { ClientPicker } from "../lib/ClientPicker";
 import { DEPOTS, dmy, money, norm, num } from "../lib/fmt";
 import { Icon } from "../lib/icons";
 import { PriceBook, type PriceRow } from "../lib/prices";
-import { fetchAll, must, sb } from "../lib/supabase";
+import { cachedList, must, sb } from "../lib/supabase";
 import { Empty, ErrorBox, Loading, Page, Stat, toast } from "../lib/ui";
 import { deliveredMessage, waLink } from "../lib/wa";
 
@@ -36,9 +36,9 @@ export default function Deliver() {
   const [book, setBook] = useState(new PriceBook());
 
   useEffect(() => {
-    fetchAll(() => sb.from("clients").select("id,name,phone,norm_name,has_account").eq("is_active", true).order("id")).then(setClients).catch((e) => setErr(e.message));
-    fetchAll(() => sb.from("price_book").select("id,item_key,item_label,client_id,unit_price,uses,updated_at").order("id"))
-      .then((r) => setBook(new PriceBook(r as PriceRow[]))).catch(() => {});
+    cachedList("clients", setClients).then(setClients).catch((e) => setErr(e.message));
+    const put = (r: any[]) => setBook(new PriceBook(r as PriceRow[]));
+    cachedList("price_book", put).then(put).catch(() => {});
   }, []);
   const byId = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
   const client = useMemo(() => {
@@ -69,7 +69,18 @@ export default function Deliver() {
     })));
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { setDone(null); load().catch((e) => setErr(e.message)); }, [client?.id, onlyMine, older, book]);
+  useEffect(() => { setDone(null); load().catch((e) => setErr(e.message)); }, [client?.id, onlyMine, older]);
+  // when the price memory arrives later, fill the prices still empty
+  useEffect(() => {
+    if (!rows || !client) return;
+    setPrice((pr) => Object.fromEntries(Object.entries(pr).map(([id, v]) => {
+      if (v) return [id, v];
+      const x = rows.find((y) => y.id === id);
+      const f = x ? book.suggest(x.details ?? "", x.qty_text ?? "", client.id) : null;
+      return [id, f ? String(f.amount) : ""];
+    })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book]);
 
   const chosen = (rows ?? []).filter((x) => pick[x.id]);
   const amountOf = (x: any) => (Number(x.amount) ? Number(x.amount) : num(price[x.id] ?? ""));

@@ -110,6 +110,17 @@ export default function App() {
     window.addEventListener("beforeinstallprompt", f);
     return () => window.removeEventListener("beforeinstallprompt", f);
   }, []);
+  // after the first screen, load the other pages in the background so opening them is instant
+  useEffect(() => {
+    if (!session) return;
+    const t = window.setTimeout(() => {
+      [() => import("./pages/Manifests"), () => import("./pages/ManifestEdit"), () => import("./pages/Clients"), () => import("./pages/ClientDetail"),
+        () => import("./pages/Debts"), () => import("./pages/Cash"), () => import("./pages/Deliver"), () => import("./pages/Scan"),
+        () => import("./pages/Today"), () => import("./pages/Transfers"), () => import("./pages/Trips"), () => import("./pages/Prices")]
+        .reduce((p, f) => p.then(() => f().then(() => undefined, () => undefined)), Promise.resolve());
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [session]);
   // network state
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {

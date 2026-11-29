@@ -57,13 +57,55 @@ export function must<T>(res: { data: T; error: { message: string } | null }): No
 /** Supabase returns max 1000 rows per request — fetch every page */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function fetchAll(build: () => any, page = 1000): Promise<any[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const out: any[] = [];
-  for (let from = 0; ; from += page) {
+  // first page alone; if it is full, the next pages are asked for 4 at a time (not one after another)
+  const get = async (from: number) => {
     const { data, error } = await build().range(from, from + page - 1);
     if (error) throw new Error(tr(error.message));
-    out.push(...(data ?? []));
-    if (!data || data.length < page) break;
+    return (data ?? []) as any[];
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const out: any[] = await get(0);
+  if (out.length < page) return out;
+  for (let from = page; ; from += page * 4) {
+    const wave = await Promise.all([0, 1, 2, 3].map((k) => get(from + k * page)));
+    for (const w of wave) out.push(...w);
+    if (wave.some((w) => w.length < page)) break;
   }
   return out;
 }
+
+/**
+ * Lists every page needs (clients, price memory): kept in memory and in this device,
+ * shown at once, then refreshed quietly; `onFresh` receives the up-to-date list.
+ */
+const LISTS: Record<string, () => any> = {
+  clients: () => sb.from("clients").select("id,name,phone,norm_name,has_account").eq("is_active", true).order("id"),
+  price_book: () => sb.from("price_book").select("id,item_key,item_label,client_id,unit_price,uses,updated_at").order("id"),
+};
+const mem = new Map<string, { at: number; rows: any[] }>();
+const inflight = new Map<string, Promise<any[]>>();
+function fresh(name: string): Promise<any[]> {
+  let p = inflight.get(name);
+  if (!p) {
+    p = fetchAll(LISTS[name]).then((rows) => {
+      mem.set(name, { at: Date.now(), rows });
+      try { localStorage.setItem(`ts-list-${name}`, JSON.stringify({ at: Date.now(), rows })); } catch { /* full */ }
+      return rows;
+    }).finally(() => inflight.delete(name));
+    inflight.set(name, p);
+  }
+  return p;
+}
+export async function cachedList(name: "clients" | "price_book", onFresh?: (rows: any[]) => void): Promise<any[]> {
+  let hit = mem.get(name);
+  if (!hit) {
+    try { const raw = localStorage.getItem(`ts-list-${name}`); if (raw) { hit = JSON.parse(raw); mem.set(name, hit!); } } catch { /* */ }
+  }
+  if (hit) {
+    if (Date.now() - hit.at > 15_000) fresh(name).then((r) => onFresh?.(r)).catch(() => {});
+    return hit.rows;
+  }
+  return fresh(name);
+}
+/** after saving something that changes a list (a new client…), the next read asks the server again */
+export function dropList(name: string) { const h = mem.get(name); if (h) h.at = 0; }

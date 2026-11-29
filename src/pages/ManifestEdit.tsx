@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DEPOTS, dmy, int, money, norm, num, phone, phoneField, phoneIn, today } from "../lib/fmt";
-import { fetchAll, must, sb } from "../lib/supabase";
+import { cachedList, dropList, fetchAll, must, sb } from "../lib/supabase";
 import { Card, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 import { FORMATS, printReceipts, printRoadSheet, type ReceiptFormat } from "../lib/print";
 import { TripDetail, TripForm } from "./Trips";
@@ -107,17 +107,17 @@ export default function ManifestEdit() {
   }
 
   async function loadManifest(mid: string) {
-    const m = must(await sb.from("manifests").select("*").eq("id", mid).single());
+    // the trip, its lines and their account links — asked for together
+    const [mr, it, lk] = await Promise.all([
+      sb.from("manifests").select("*").eq("id", mid).single(),
+      fetchAll(() => sb.from("manifest_items").select("*").eq("manifest_id", mid).order("line_no").order("id")),
+      fetchAll(() => sb.from("client_ledger").select("manifest_item_id,manifest_items!inner(manifest_id)").eq("manifest_items.manifest_id", mid).order("id")),
+    ]);
+    const m = must(mr);
     setHeadRaw({ ...m, vehicle_id: m.vehicle_id ?? "", driver_id: m.driver_id ?? "", notes: m.notes ?? "",
       carrier_name: m.carrier_name ?? "", commission_rate: pctOf(m.commission_rate) });
-    const it = await fetchAll(() => sb.from("manifest_items").select("*").eq("manifest_id", mid).order("line_no").order("id"));
     orig.current = new Map(it.map((x: any) => [x.id, x]));
-    const ids = it.map((x: any) => x.id);
-    linked.current = new Set();
-    for (let k = 0; k < ids.length; k += 200) {
-      const r = must(await sb.from("client_ledger").select("manifest_item_id").in("manifest_item_id", ids.slice(k, k + 200)));
-      r.forEach((x: any) => linked.current.add(x.manifest_item_id));
-    }
+    linked.current = new Set(lk.map((x: any) => x.manifest_item_id));
     setLinesRaw(it.length ? it.map((x: any) => ({
       ...x, uid: x.id, phone: x.phone ?? "", qty_text: x.qty_text ?? "", details: x.details ?? "",
       amount: String(x.amount ?? ""), paid_amount: String(x.paid_amount ?? ""), pay_note: x.pay_note ?? "",
@@ -128,17 +128,17 @@ export default function ManifestEdit() {
   useEffect(() => {
     (async () => {
       try {
+        // price memory (kept in this device, refreshed quietly; a failure never blocks the trip)
+        const putBook = (rows: any[]) => { book.current = new PriceBook(rows as PriceRow[]); setBookVer((v) => v + 1); };
+        cachedList("price_book", putBook).then(putBook).catch(() => {});
+        // everything else at the same time
         const [v, d, c] = await Promise.all([
           sb.from("vehicles").select("*").eq("is_active", true).order("code"),
           sb.rpc("staff_list"),
-          fetchAll(() => sb.from("clients").select("id,name,phone,norm_name,has_account").eq("is_active", true).order("id")),
+          cachedList("clients", (rows) => setClients(rows as any)),
+          id !== "new" ? loadManifest(id!) : Promise.resolve(setHeadRaw((h: any) => ({ ...h, number: "" }))),
         ]);
-        // price memory (a failure here never blocks the trip)
-        fetchAll(() => sb.from("price_book").select("id,item_key,item_label,client_id,unit_price,uses,updated_at").order("id"))
-          .then((rows) => { book.current = new PriceBook(rows as PriceRow[]); setBookVer((v) => v + 1); }).catch(() => {});
         setVehicles(must(v)); setDrivers((must(d) as any[]).filter((e) => e.job === "driver" && e.is_active)); setClients(c as any);
-        if (id !== "new") await loadManifest(id!);
-        else setHeadRaw((h: any) => ({ ...h, number: "" }));
       } catch (e) { setErr((e as Error).message); }
       setLoading(false);
     })();
@@ -332,6 +332,8 @@ export default function ManifestEdit() {
       // payments marked «خالص» reach the box of the depot where they were paid
       must(await sb.rpc("sync_manifest_cash", { p_manifest: mid }));
 
+      if (newClient.size) dropList("clients");
+      dropList("price_book");
       // the prices just saved are the ones suggested next time
       filled.forEach((l) => { if (num(l.amount) > 0 && l.details.trim() && !l.details.includes("+") && l.pay_mode !== "free") book.current.learn(l.details, cid(l), num(l.amount) / Math.max(qtyOf(l.qty_text) || 1, 1)); });
       setBookVer((v) => v + 1);
