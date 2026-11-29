@@ -1,6 +1,6 @@
 import { Icon } from "../lib/icons";
 import { useState } from "react";
-import { DEPOTS, dmy, money, num, today } from "../lib/fmt";
+import { DEPOTS, dmy, money, num, phone, phoneField, phoneIn, today } from "../lib/fmt";
 import { must, sb } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
@@ -61,7 +61,7 @@ function EmployeeForm({ emp, onClose, onSaved }: { emp: any; onClose: () => void
       <ErrorBox msg={err} />
       <div className="form">
         <Field label="الاسم الكامل"><input value={f.full_name} onChange={s("full_name")} /></Field>
-        <Field label="الهاتف"><input className="num" inputMode="tel" value={f.phone ?? ""} onChange={s("phone")} /></Field>
+        <Field label="الهاتف"><input className="num" inputMode="tel" value={phoneField(f.phone)} onChange={(e) => setF({ ...f, phone: phoneIn(e.target.value) })} /></Field>
         <Field label="الوظيفة"><select value={f.job} onChange={s("job")}>{Object.entries(JOBS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         <Field label="المخزن"><select value={f.depot_id} onChange={s("depot_id")}><option value="">—</option><option value={1}>القرارة</option><option value={2}>الجزائر</option></select></Field>
         <Field label="الأجرة اليومية"><input className="num" inputMode="decimal" value={f.daily_wage} onChange={s("daily_wage")} /></Field>

@@ -2,7 +2,7 @@ import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { dmy, money, norm, num } from "../lib/fmt";
+import { dmy, money, norm, num, phone, phoneField, phoneIn } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
@@ -53,7 +53,7 @@ export default function Clients() {
               {rows.slice(0, 600).map((c: any) => (
                 <tr key={c.id} className="click" onClick={() => nav(`/clients/${c.id}`)}>
                   <td><b>{c.name}</b></td>
-                  <td className="ltr">{c.phone ?? "—"}</td>
+                  <td className="ltr">{phone(c.phone) || "—"}</td>
                   <td>{c.has_account ? <Badge tone="info">بالحساب</Badge> : <Badge tone="muted">عادي</Badge>}</td>
                   <td className="num">{Number(c.opening_balance) ? money(c.opening_balance) : "—"}</td>
                   <td className={`num ${c.balance > 0 ? "neg" : c.balance < 0 ? "pos" : ""}`}><b>{money(c.balance)}</b></td>
@@ -89,8 +89,8 @@ export function ClientForm({ client, onClose, onSaved }: { client?: any; onClose
       <ErrorBox msg={err} />
       <div className="form">
         <Field label="الاسم الكامل"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="الهاتف"><input className="num" inputMode="tel" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-        <Field label="هاتف ثانٍ"><input className="num" inputMode="tel" value={f.phone2 ?? ""} onChange={(e) => setF({ ...f, phone2: e.target.value })} /></Field>
+        <Field label="الهاتف"><input className="num" inputMode="tel" value={phoneField(f.phone)} onChange={(e) => setF({ ...f, phone: phoneIn(e.target.value) })} /></Field>
+        <Field label="هاتف ثانٍ"><input className="num" inputMode="tel" value={phoneField(f.phone2)} onChange={(e) => setF({ ...f, phone2: phoneIn(e.target.value) })} /></Field>
         <Field label="المدينة"><input value={f.city ?? ""} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
         <Field label="رصيد 2025" hint="موجب = عليه، سالب = له"><input className="num" inputMode="decimal" value={f.opening_balance} onChange={(e) => setF({ ...f, opening_balance: e.target.value })} /></Field>
         <Field label="زبون بالحساب (بوصل نقل)">

@@ -1,7 +1,7 @@
 import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
-import { DEPOTS, num, PAY_MODES, ROLES } from "../lib/fmt";
+import { DEPOTS, PAY_MODES, ROLES, num, phone } from "../lib/fmt";
 import { DEFAULT_SETTINGS, EDITABLE_ROLES, PERM_GROUPS, type Settings as S } from "../lib/perms";
 import { must, sb, usersFn } from "../lib/supabase";
 import { attempt, Badge, Btn, Card, ErrorBox, Field, Loading, Modal, Page, toast, useAsync } from "../lib/ui";
@@ -194,7 +194,7 @@ function Users() {
         <tbody>
           {data.users.map((u: any) => (
             <tr key={u.user_id}>
-              <td><b>{u.full_name}</b><div className="small muted ltr">{u.phone}</div></td>
+              <td><b>{u.full_name}</b><div className="small muted ltr">{phone(u.phone)}</div></td>
               <td><Badge tone="info">{ROLES[u.role]}</Badge>{u.depot_id && <div className="small muted">{DEPOTS[u.depot_id]}</div>}</td>
               <td>{u.is_active ? <Badge tone="ok">مفعّل</Badge> : <Badge tone="muted">موقوف</Badge>}</td>
               <td className="row">

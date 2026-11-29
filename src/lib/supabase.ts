@@ -45,7 +45,7 @@ export function tr(msg: string): string {
   if (/invalid input syntax for type date|date\/time/i.test(m)) return "تاريخ غير صحيح.";
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "لا يوجد اتصال بالإنترنت، يرجى إعادة المحاولة.";
   if (/JWT|token/i.test(m)) return "انتهت الجلسة، يرجى تسجيل الدخول من جديد.";
-  return m;
+  return m.replace(/-?\d{1,3}(?:,\d{3})*\.\d{2}\b/g, (x) => "\u2066" + x.replace(/,/g, "\u00a0").replace(".", ",") + "\u2069");
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

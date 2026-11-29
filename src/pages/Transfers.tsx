@@ -1,7 +1,7 @@
 import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useAuth } from "../lib/auth";
-import { DEPOTS, dmy, money, norm, num, today } from "../lib/fmt";
+import { DEPOTS, dmy, money, norm, num, phone, phoneField, phoneIn, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
@@ -44,8 +44,8 @@ export default function Transfers() {
           <tbody>{rows.map((t: any) => (
             <tr key={t.id}>
               <td className="ltr">{dmy(t.deposit_date)}</td><td>من {DEPOTS[t.from_depot]} إلى {DEPOTS[t.to_depot]}</td>
-              <td>{t.sender_name}<div className="small muted ltr">{t.sender_phone}</div></td>
-              <td>{t.receiver_name ?? "—"}<div className="small muted ltr">{t.receiver_phone}</div></td>
+              <td>{t.sender_name}<div className="small muted ltr">{phone(t.sender_phone)}</div></td>
+              <td>{t.receiver_name ?? "—"}<div className="small muted ltr">{phone(t.receiver_phone)}</div></td>
               <td className="num"><b>{money(t.amount)}</b></td><td className="num">{money(t.commission)}</td>
               <td className="num">{t.paid_amount !== null ? money(t.paid_amount) : "—"}</td>
               <td>{t.status === "paid" ? <Badge tone="ok">دُفعت {dmy(t.paid_date)}</Badge> : t.status === "pending" ? <Badge tone="warn">تنتظر</Badge> : <Badge tone="muted">ملغاة</Badge>}</td>
@@ -81,9 +81,9 @@ function NewTransfer({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         <Field label="الاتجاه"><select value={`${f.from_depot}-${f.to_depot}`} onChange={(e) => { const [a, b] = e.target.value.split("-"); setF({ ...f, from_depot: a, to_depot: b }); }}>
           <option value="2-1">تُودَع في الجزائر وتُسحب في القرارة</option><option value="1-2">تُودَع في القرارة وتُسحب في الجزائر</option></select></Field>
         <Field label="المودِع"><input value={f.sender_name} onChange={s("sender_name")} /></Field>
-        <Field label="هاتف المودِع"><input className="num" inputMode="tel" value={f.sender_phone} onChange={s("sender_phone")} /></Field>
+        <Field label="هاتف المودِع"><input className="num" inputMode="tel" value={phoneField(f.sender_phone)} onChange={(e) => setF({ ...f, sender_phone: phoneIn(e.target.value) })} /></Field>
         <Field label="المستفيد"><input value={f.receiver_name} onChange={s("receiver_name")} /></Field>
-        <Field label="هاتف المستفيد"><input className="num" inputMode="tel" value={f.receiver_phone} onChange={s("receiver_phone")} /></Field>
+        <Field label="هاتف المستفيد"><input className="num" inputMode="tel" value={phoneField(f.receiver_phone)} onChange={(e) => setF({ ...f, receiver_phone: phoneIn(e.target.value) })} /></Field>
         <Field label="المبلغ"><input className="num" inputMode="decimal" value={f.amount} onChange={s("amount")} /></Field>
         <Field label="ملاحظة"><input value={f.note} onChange={s("note")} /></Field>
       </div>
@@ -111,7 +111,7 @@ function PayTransfer({ t, onClose, onSaved }: { t: any; onClose: () => void; onS
       <ErrorBox msg={err} />
       <p>المبلغ: <b className="ltr">{money(t.amount)}</b></p>
       <div className="form">
-        <Field label="العمولة" hint="مثال: 250 على 100,000"><input className="num" inputMode="decimal" value={commission} onChange={(e) => setCommission(e.target.value)} /></Field>
+        <Field label="العمولة" hint="مثال: 250 على 100 000"><input className="num" inputMode="decimal" value={commission} onChange={(e) => setCommission(e.target.value)} /></Field>
         <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
       </div>
       <div className="alert info" style={{ marginTop: 10 }}>المبلغ المدفوع للمستفيد: <b className="ltr">{money(paid)}</b> (من صندوق {DEPOTS[t.to_depot]})</div>

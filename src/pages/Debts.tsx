@@ -2,7 +2,7 @@ import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { dmy, money, norm, num, PAY_MODES, route, today } from "../lib/fmt";
+import { PAY_MODES, dmy, money, norm, num, phone, route, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
@@ -64,7 +64,7 @@ export default function Debts() {
           <tbody>{groups.slice(0, limit).map((g: any) => (
             <tr key={g.key} className={overdue(g.oldest) ? "late" : ""}>
               <td>{g.client_id ? <b className="click" onClick={() => nav(`/clients/${g.client_id}`)}>{g.name}</b> : <b>{g.name}</b>}</td>
-              <td className="ltr">{g.phone}</td><td className="num">{g.lines}</td>
+              <td className="ltr">{phone(g.phone)}</td><td className="num">{g.lines}</td>
               <td className="small">{[...g.trips.values()].slice(0, 6).map((t: any) => t.number).join("، ")}{g.trips.size > 6 ? "…" : ""}</td>
               <td className="ltr">{dmy(g.oldest)}</td>
               <td className="num neg"><b>{money(g.total)}</b></td>
@@ -89,7 +89,7 @@ export default function Debts() {
                   <td>{r.qty_text}</td><td>{r.details}</td>
                   <td><Badge tone={PAY_MODES[r.pay_mode]?.tone}>{PAY_MODES[r.pay_mode]?.label}</Badge></td>
                   <td className="num">{money(r.amount)}</td><td className="num neg"><b>{money(r.remaining)}</b></td>
-                  <td className="ltr">{r.phone}</td>
+                  <td className="ltr">{phone(r.phone)}</td>
                   {canCollect && <td className="no-print"><button className="btn sm green" onClick={() => setPaying(r)}>تحصيل</button></td>}
                 </tr>
               ))}

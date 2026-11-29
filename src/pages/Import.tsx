@@ -1,3 +1,4 @@
+import { int } from "../lib/fmt";
 import { useState } from "react";
 import { useAuth } from "../lib/auth";
 import { must, sb, tr } from "../lib/supabase";
@@ -79,7 +80,7 @@ export default function ImportPage() {
           <table><tbody>
             {ORDER.filter((t) => bundle.tables[t]?.length).map((t) => {
               const g = log.find((x) => x.t === t);
-              return (<tr key={t}><td>{LABELS[t]}</td><td className="num">{bundle.tables[t].length.toLocaleString("en-US")}</td>
+              return (<tr key={t}><td>{LABELS[t]}</td><td className="num">{int(bundle.tables[t].length)}</td>
                 <td style={{ width: "40%" }}>{g && <progress max={g.n} value={g.done} style={{ width: "100%" }} />}</td></tr>);
             })}
           </tbody></table>

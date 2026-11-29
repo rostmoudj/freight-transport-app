@@ -1,7 +1,7 @@
 import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
-import { dmy, money, num, today } from "../lib/fmt";
+import { dmy, int, money, num, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
@@ -26,7 +26,7 @@ export default function Trips() {
   return (
     <Page title={!all ? "رحلاتي" : "حسابات السائقين"} actions={can("trips.create") && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> رحلة</button>}>
       <div className="grid c4" style={{ marginBottom: 14 }}>
-        <Stat label="الكيلومترات" value={<span>{sum("km").toLocaleString("en-US")}</span>} />
+        <Stat label="الكيلومترات" value={<span className="ltr">{int(sum("km"))}</span>} />
         <Stat label="مستحق المسافة" value={money(sum("km_amount"))} />
         <Stat label="مصاريف الطريق" value={money(sum("expenses"))} tone="warn" />
         <Stat label="الصافي للسائقين" value={money(sum("net_due"))} tone="ok" />
@@ -46,7 +46,7 @@ export default function Trips() {
           <tbody>{rows.map((t: any) => (
             <tr key={t.id} className="click" onClick={() => setOpen(t)}>
               <td className="ltr">{dmy(t.start_date)}</td><td>{t.driver_name}</td><td>{t.vehicle ?? "—"}</td>
-              <td className="num">{t.km !== null && t.km !== undefined ? Number(t.km).toLocaleString("en-US") : "—"}</td><td className="num">{t.km !== null ? t.km_rate : "—"}</td>
+              <td className="num">{int(t.km)}</td><td className="num">{t.km !== null ? t.km_rate : "—"}</td>
               <td className="num">{money(t.km_amount)}</td><td className="num">{money(t.road_advance)}</td>
               <td className="num">{money(t.expenses)}</td><td className={`num ${t.road_left < 0 ? "neg" : ""}`}>{money(t.road_left)}</td>
               <td className="num"><b>{money(t.net_due)}</b></td>
@@ -121,7 +121,7 @@ export function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: (
   return (
     <Modal title={`رحلة ${t.driver_name} — ${dmy(t.start_date)}`} onClose={onClose} wide>
       <div className="grid c4" style={{ marginBottom: 12 }}>
-        <Stat label="المسافة المقطوعة (كلم)" value={t.km !== null && t.km !== undefined ? Number(t.km).toLocaleString("en-US") : "—"} sub={`العداد: من ${t.km_start != null ? Number(t.km_start).toLocaleString("en-US") : "؟"} إلى ${t.km_end != null ? Number(t.km_end).toLocaleString("en-US") : "؟"}`} />
+        <Stat label="المسافة المقطوعة (كلم)" value={int(t.km)} sub={`العداد: من ${t.km_start != null ? int(t.km_start) : "؟"} إلى ${t.km_end != null ? int(t.km_end) : "؟"}`} />
         <Stat label="مستحق المسافة" value={money(t.km_amount)} sub={`× ${t.km_rate}`} />
         <Stat label="المتبقي من مصاريف الطريق" value={money(t.road_left)} tone={t.road_left < 0 ? "bad" : "ok"} />
         <Stat label="الصافي للسائق" value={money(t.net_due)} tone="ok" sub={t.recorded_net !== null ? `في الملف: ${money(t.recorded_net)}` : undefined} />

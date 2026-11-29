@@ -2,7 +2,7 @@ import { Icon } from "../lib/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { DEPOTS, dmy, money, norm, num, today } from "../lib/fmt";
+import { DEPOTS, dmy, int, money, norm, num, phone, phoneField, phoneIn, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Card, Empty, ErrorBox, Field, Loading, Page, Stat, toast, useAsync } from "../lib/ui";
 import { TripDetail, TripForm } from "./Trips";
@@ -373,7 +373,7 @@ export default function ManifestEdit() {
                 <td className="c"><button type="button" className={`dlv-chip ${l.delivered ? "on" : ""}`} disabled={ro} onClick={() => set(i, { delivered: !l.delivered })}
                   aria-pressed={l.delivered}>{l.delivered ? "وُزِّعت" : "لم تُوزَّع"}</button></td>
                 <td><input className="num amount" inputMode="decimal" aria-label="المبلغ" placeholder="عند التوزيع" value={l.amount} disabled={ro} onChange={(e) => set(i, { amount: e.target.value })} style={{ width: 110 }} /></td>
-                <td><input className="num" inputMode="tel" aria-label="الهاتف" value={l.phone} disabled={ro} onChange={(e) => set(i, { phone: e.target.value })} style={{ width: 120 }} /></td>
+                <td><input className="num" inputMode="tel" aria-label="الهاتف" value={phoneField(l.phone)} disabled={ro} onChange={(e) => set(i, { phone: phoneIn(e.target.value) })} style={{ width: 120 }} /></td>
                 <td className="no-print">
                   {!ro && (l.client_name || l.amount) && (
                     <button className="icon-btn" title="حذف السطر" aria-label="حذف السطر" onClick={() => delLine(i, l)}><Icon name="x" size="sm" /></button>
@@ -405,7 +405,7 @@ export default function ManifestEdit() {
               <label>العدد<input value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} /></label>
               <label>المبلغ<input className="num amount" inputMode="decimal" placeholder="عند التوزيع" value={l.amount} disabled={ro} onChange={(e) => set(i, { amount: e.target.value })} /></label>
               <label className="wide">التفاصيل<input value={l.details} disabled={ro} onChange={(e) => set(i, { details: e.target.value })} /></label>
-              <label className="wide">الهاتف<input className="num" inputMode="tel" value={l.phone} disabled={ro} onChange={(e) => set(i, { phone: e.target.value })} /></label>
+              <label className="wide">الهاتف<input className="num" inputMode="tel" value={phoneField(l.phone)} disabled={ro} onChange={(e) => set(i, { phone: phoneIn(e.target.value) })} /></label>
             </div>
             <div className="lc-actions">
               {[1, 2].map((d) => <button key={d} type="button" className={`pay-chip d${d} ${paidAt(l, d) ? "on" : partAt(l, d) ? "part" : ""}`} disabled={ro} onClick={() => toggleAt(i, d)}>خالص في {DEPOTS[d]}</button>)}
@@ -441,7 +441,7 @@ function DriverTab({ manifestId, head, drivers }: { manifestId: string; head: an
       {rows.length === 0 ? <Empty>لم يُفتح حساب للسائق في هذه الرحلة بعد.</Empty> : rows.map((t) => (
         <div key={t.id} className="grid c4 click" onClick={() => setOpen(t)} style={{ marginBottom: 8 }}>
           <Stat label="السائق" value={<span style={{ fontSize: 16 }}>{t.driver_name}</span>} sub={t.status === "done" ? "منتهية" : "جارية"} />
-          <Stat label="المسافة (كلم)" value={t.km != null ? Number(t.km).toLocaleString("en-US") : "—"} />
+          <Stat label="المسافة (كلم)" value={int(t.km)} />
           <Stat label="المتبقي من سلفة الطريق" value={money(t.road_left)} tone={t.road_left < 0 ? "bad" : "ok"} />
           <Stat label="الصافي للسائق" value={money(t.net_due)} tone="ok" sub="اضغط للتفاصيل" />
         </div>))}

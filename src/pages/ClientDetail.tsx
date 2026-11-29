@@ -2,7 +2,7 @@ import { Icon } from "../lib/icons";
 import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { dmy, money, norm, num, PAY_MODES, today } from "../lib/fmt";
+import { PAY_MODES, dmy, money, norm, num, phone, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { attempt, Badge, Btn, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 import { ClientForm } from "./Clients";
@@ -47,7 +47,7 @@ export default function ClientDetail() {
         <Stat label="الرصيد الحالي" value={money(bal?.balance)} tone={Number(bal?.balance) > 0 ? "bad" : "ok"}
           sub={Number(bal?.balance) > 0 ? "عليه" : Number(bal?.balance) < 0 ? "له" : "مسدد"} />
         <Stat label="رصيد 2025" value={money(c.opening_balance)} />
-        <Stat label="الهاتف" value={<span className="ltr" style={{ fontSize: 17 }}>{c.phone ?? "—"}</span>} />
+        <Stat label="الهاتف" value={<span className="ltr" style={{ fontSize: 17 }}>{phone(c.phone) || "—"}</span>} />
         <Stat label="عدد الطرود" value={items.length} />
       </div>
       <div className="toolbar no-print">
@@ -176,7 +176,7 @@ function MergeForm({ client, onClose, onDone }: { client: any; onClose: () => vo
       <ErrorBox msg={err} />
       <input placeholder="ابحث عن الزبون الصحيح…" value={q} onChange={(e) => search(e.target.value)} autoFocus />
       <table style={{ marginTop: 8 }}><tbody>
-        {list.map((c) => <tr key={c.id} className="click" onClick={() => doMerge(c)}><td>{c.name}</td><td className="ltr">{c.phone}</td></tr>)}
+        {list.map((c) => <tr key={c.id} className="click" onClick={() => doMerge(c)}><td>{c.name}</td><td className="ltr">{phone(c.phone)}</td></tr>)}
       </tbody></table>
     </Modal>
   );

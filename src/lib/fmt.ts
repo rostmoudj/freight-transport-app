@@ -1,8 +1,29 @@
 const nf = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** 12,420.00 */
+const NB = "\u00a0"; // no-break space: a number never splits across two lines
+/** left-to-right isolate: «3 150,00» never gets reversed inside Arabic text, toasts or <option> labels */
+const iso = (t: string) => `\u2066${t}\u2069`;
+/** 123 456,65 — space between thousands, comma before the cents */
 export const money = (v: number | string | null | undefined) =>
-  v === null || v === undefined || v === "" ? "—" : nf.format(Number(v));
+  v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? "—"
+    : iso(nf.format(Number(v)).replace(/,/g, NB).replace(".", ","));
+/** whole numbers (km, counts): 12 480 */
+export const int = (v: number | string | null | undefined) =>
+  v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? "—"
+    : iso(Math.round(Number(v)).toLocaleString("en-US").replace(/,/g, NB));
+/** phone: 0560 05 88 99 (mobile, 10 digits) — 029 12 34 56 (landline, 9 digits); anything else is shown as typed */
+export const phone = (v: string | null | undefined, isolate = true) => {
+  if (!v) return "";
+  if (!/^[\d\s.-]+$/.test(v)) return v;
+  const d = v.replace(/\D/g, "");
+  const out = d.length === 10 ? `${d.slice(0, 4)} ${d.slice(4, 6)} ${d.slice(6, 8)} ${d.slice(8)}`
+    : d.length === 9 ? `${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 7)} ${d.slice(7)}` : v;
+  return isolate ? iso(out.replace(/ /g, NB)) : out;
+};
+/** the same format for a text box (plain spaces, no hidden marks) */
+export const phoneField = (v: string | null | undefined) => phone(v, false);
+/** what a phone input stores: digits only when the user typed only a number */
+export const phoneIn = (v: string) => (/^[\d\s.-]*$/.test(v) ? v.replace(/\D/g, "") : v);
 
 export const today = () => {
   const d = new Date();
@@ -61,8 +82,8 @@ export const norm = (s: string) =>
 export const num = (v: string | number | null | undefined) => {
   if (v === null || v === undefined) return 0;
   let t = String(v).replace(/[\s\u00a0]/g, "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-  // "1500,50" (decimal comma) → 1500.50 ; "12,420.00" (thousands comma) → 12420.00
-  if (!t.includes(".") && /^-?\d+,\d{1,2}$/.test(t)) t = t.replace(",", ".");
+  // "123 456,65" / "1500,5" (comma = cents, the app's format) → 123456.65 ; "12,420.00" (old format) → 12420.00
+  if (!t.includes(".") && /^-?\d+,\d*$/.test(t)) t = t.replace(",", ".");
   const n = Number(t.replace(/,/g, ""));
   return Number.isFinite(n) ? n : 0;
 };

@@ -1,9 +1,18 @@
 import { useState } from "react";
 import { Modal } from "../lib/ui";
 
-export const APP_VERSION = "2.0.0";
+export const APP_VERSION = "2.0.1";
 
 const NOTES: { v: string; date: string; items: string[] }[] = [
+  {
+    v: "2.0.1",
+    date: "29/11/2026",
+    items: [
+      "المبالغ تُكتب الآن هكذا: 123 456,65 (فراغ بين الآلاف وفاصلة قبل السنتيمات).",
+      "أرقام الهاتف تُكتب هكذا: 0560 05 88 99، في الجداول وفي خانات الكتابة.",
+      "يمكن كتابة المبلغ بالفاصلة: 1500,50 تُقرأ ألفًا وخمسمئة وخمسين سنتيمًا.",
+    ],
+  },
   {
     v: "2.0.0",
     date: "29/11/2026",
