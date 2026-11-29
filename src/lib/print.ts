@@ -34,8 +34,8 @@ export type Depot = { id: number; name_ar: string; phone: string | null };
 
 const payText = (l: ParcelLine, from: number, to: number) => {
   const a = Number(l.amount) || 0, p = Number(l.paid_amount) || 0;
-  if (l.pay_mode === "origin") return { ar: `خالص في ${DEPOTS[from]}`, fr: "Payé au départ", cls: "p1" };
-  if (l.pay_mode === "destination" && a > 0 && p >= a) return { ar: `خالص في ${DEPOTS[to]}`, fr: "Payé à l'arrivée", cls: "p2" };
+  if (l.pay_mode === "origin") return { ar: `مدفوع في ${DEPOTS[from]}`, fr: "Payé au départ", cls: "p1" };
+  if (l.pay_mode === "destination" && a > 0 && p >= a) return { ar: `مدفوع في ${DEPOTS[to]}`, fr: "Payé à l'arrivée", cls: "p2" };
   if (l.pay_mode === "destination") return { ar: `يُدفع في ${DEPOTS[to]}`, fr: "À payer à l'arrivée", cls: "due" };
   if (l.pay_mode === "account") return { ar: "على الحساب", fr: "En compte", cls: "acc" };
   if (l.pay_mode === "free") return { ar: "دون مبلغ", fr: "Sans montant", cls: "acc" };
@@ -45,8 +45,8 @@ const payText = (l: ParcelLine, from: number, to: number) => {
 export type ReceiptFormat = "a5" | "t80" | "label";
 export const FORMATS: Record<ReceiptFormat, string> = {
   a5: "وصل A5 — وصلان في ورقة A4",
-  t80: "تيكي 80mm (طابعة الحانوت)",
-  label: "ملصقة 100×70mm تُلصق على الطرد",
+  t80: "وصل حراري 80 مم (طابعة المحل)",
+  label: "ملصق 100×70 مم يُلصق على الطرد",
 };
 
 /** customer receipts (or parcel stickers) for one or several lines of a trip */
@@ -111,7 +111,7 @@ export async function printReceipts(lines: ParcelLine[], head: TripHead, company
     .tag.p1{background:#dce9fb;color:#1d4fa8}.tag.p2{background:#fde5c8;color:#9a4d06}.tag.due{background:#f9e1dc;color:#a22a18}.tag.acc{background:#eef1ed;color:#44545b}
     .hint{font-size:7.5pt!important}
     .rc footer{display:flex;gap:6mm;padding:0 4mm 3mm}.rc footer div{flex:1;border-top:.8px solid #17323d;padding-top:1mm;text-align:center;font-size:8pt;color:#55656b;margin-top:9mm}`;
-  printHtml(blocks.join(""), base + css, fmt === "label" ? "ملصقات الطرود" : "وصولات الطرود");
+  printHtml(blocks.join(""), base + css, fmt === "label" ? "ملصقات الطرود" : "إيصالات الطرود");
 }
 
 /** feuille de route: everything about one trip on an A4 landscape sheet */
@@ -123,8 +123,8 @@ export async function printRoadSheet(lines: ParcelLine[], head: TripHead, compan
   const m = (v: number) => money(v).replace(/[⁦⁩]/g, "");
   const paidAt = (l: ParcelLine, d: number) => {
     const a = Number(l.amount) || 0, p = Number(l.paid_amount) || 0;
-    if (d === from && l.pay_mode === "origin") return "خالص";
-    if (d === to && l.pay_mode === "destination" && a > 0 && p >= a) return "خالص";
+    if (d === from && l.pay_mode === "origin") return "مدفوع";
+    if (d === to && l.pay_mode === "destination" && a > 0 && p >= a) return "مدفوع";
     if (d === to && l.pay_mode === "destination" && p > 0) return m(p);
     return "";
   };
@@ -149,14 +149,14 @@ export async function printRoadSheet(lines: ParcelLine[], head: TripHead, compan
       <div><small>العداد · Compteur</small><b class="blank">${esc(totals.driverKm ?? "")}</b></div>
     </div>
     <table class="lines"><thead><tr><th>#</th><th>الإسم · Nom</th><th>العدد · Qté</th><th>التفاصيل · Détails</th>
-      <th class="g">الدفع في القرارة</th><th class="a">الدفع في الجزائر</th><th>التوزيع</th><th>المبلغ · Montant</th><th>الهاتف · Tél</th><th>الكود · Code</th></tr></thead>
+      <th class="g">الدفع في القرارة</th><th class="a">الدفع في الجزائر</th><th>التوزيع</th><th>المبلغ · Montant</th><th>الهاتف · Tél</th><th>الرمز · Code</th></tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr><td colspan="4">عدد الزبائن · Clients : ${lines.length}</td><td class="c g">${m(totals.inGrr)}</td><td class="c a">${m(totals.inAlg)}</td>
         <td class="c">${totals.delivered}/${lines.length}</td><td class="n">${m(totals.total)}</td><td colspan="2"></td></tr></tfoot></table>
     <div class="sum">
       <div><small>المجموع · Total</small><b>${m(totals.total)}</b></div>
-      <div class="g"><small>خالص في القرارة · Payé Guerrara</small><b>${m(totals.inGrr)}</b></div>
-      <div class="a"><small>خالص في الجزائر · Payé Alger</small><b>${m(totals.inAlg)}</b></div>
+      <div class="g"><small>مدفوع في القرارة · Payé Guerrara</small><b>${m(totals.inGrr)}</b></div>
+      <div class="a"><small>مدفوع في الجزائر · Payé Alger</small><b>${m(totals.inAlg)}</b></div>
       <div class="r"><small>ديون الرحلة · Crédits</small><b>${m(totals.debt)}</b></div>
       <div><small>على الحساب · En compte</small><b>${m(totals.account)}</b></div>
     </div>

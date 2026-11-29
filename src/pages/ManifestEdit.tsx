@@ -404,7 +404,7 @@ export default function ManifestEdit() {
   function openPrint(kind: "receipts" | "road", only?: Line[]) {
     const list = only ?? filled;
     if (list.some((l) => !l.code)) {   // a line typed just now gets its code when it is saved
-      toast("لحظة… يجري حفظ الأسطر الجديدة لتحصل على كودها، ثم أعد الطباعة.");
+      toast("لحظة… يجري حفظ الأسطر الجديدة لتحصل على رموزها، ثم أعد الطباعة.");
       save();
       return;
     }
@@ -427,7 +427,7 @@ export default function ManifestEdit() {
   function allDelivered() {
     remember();
     setLinesRaw((ls) => ls.map((l) => (l.client_name.trim() || num(l.amount) ? { ...l, delivered: true } : l)));
-    toast("عُلِّمت كل السلع موزَّعة — يمكنك التراجع");
+    toast("عُلِّمت كل السلع موزَّعة، ويمكنك التراجع");
   }
   /** usual price shown when the typed one is far from it */
   const usual = (l: Line) => {
@@ -456,9 +456,9 @@ export default function ManifestEdit() {
     if (!b.debt && b.balance === null && !last.length) return null;
     return (
       <div className="brief no-print">
-        {b.debt > 0 && <span className="bchip bad" title={`${b.debt_lines} سلعة غير خالصة في رحلات أخرى`}><Icon name="clock" size="sm" /> دين سابق <span className="ltr">{money(b.debt)}</span></span>}
+        {b.debt > 0 && <span className="bchip bad" title={`${b.debt_lines} سلعة غير مدفوعة في رحلات أخرى`}><Icon name="clock" size="sm" /> دين سابق <span className="ltr">{money(b.debt)}</span></span>}
         {b.balance !== null && <span className={`bchip ${Number(b.balance) > 0 ? "warn" : "ok"}`}><Icon name="wallet" size="sm" /> الحساب <span className="ltr">{money(b.balance)}</span></span>}
-        {!ro && !l.details && last[0]?.details && <button type="button" className="bchip again" onClick={() => again(last[0])}><Icon name="undo" size="sm" /> عاود: {last[0].details}{Number(last[0].amount) ? <> · <span className="ltr">{money(last[0].amount)}</span></> : null}</button>}
+        {!ro && !l.details && last[0]?.details && <button type="button" className="bchip again" onClick={() => again(last[0])}><Icon name="undo" size="sm" /> إعادة: {last[0].details}{Number(last[0].amount) ? <> · <span className="ltr">{money(last[0].amount)}</span></> : null}</button>}
         {last.length > 0 && <button type="button" className="bchip" onClick={() => setOpenBrief(openBrief === l.uid ? null : l.uid)}><Icon name="list" size="sm" /> آخر الإرساليات</button>}
         {openBrief === l.uid && <div className="brief-pop">
           {last.map((x, k) => (
@@ -466,7 +466,7 @@ export default function ManifestEdit() {
               <div><b>{x.details || "—"}</b>{x.qty_text ? <> · {x.qty_text}</> : null}
                 <small>الرحلة <span className="ltr">{x.number}</span> · <span className="ltr">{dmy(x.manifest_date)}</span></small></div>
               <span className="ltr">{Number(x.amount) ? money(x.amount) : "—"}</span>
-              {!ro && <button type="button" className="btn sm ghost" onClick={() => again(x)}><Icon name="undo" size="sm" /> عاود</button>}
+              {!ro && <button type="button" className="btn sm ghost" onClick={() => again(x)}><Icon name="undo" size="sm" /> إعادة</button>}
             </div>))}
         </div>}
       </div>);
@@ -512,8 +512,8 @@ export default function ManifestEdit() {
         <Stat label="الزبائن" value={st.clients} icon="users" tone="violet" />
         <Stat icon="check" label="وُزِّعت" value={<>{st.delivered} <small className="muted">من {st.clients}</small></>} tone={st.delivered === st.clients && st.clients ? "ok" : "warn"} />
         <Stat label="المجموع" value={money(total)} icon="banknote" />
-        <Stat label="خالص في القرارة" value={money(stAt(1))} tone="info" icon="coins" />
-        <Stat label="خالص في الجزائر" value={money(stAt(2))} tone="orange" icon="coins" />
+        <Stat label="مدفوع في القرارة" value={money(stAt(1))} tone="info" icon="coins" />
+        <Stat label="مدفوع في الجزائر" value={money(stAt(2))} tone="orange" icon="coins" />
         <Stat icon="clock" label="ديون الرحلة" value={money(st.debt)} tone={st.debt > 0 ? "bad" : "ok"} sub={st.account ? `على الحساب: ${money(st.account)}` : undefined} />
       </div>
 
@@ -565,9 +565,9 @@ export default function ManifestEdit() {
       </details>
 
       {filled.length > 0 && <div className="toolbar no-print sheet-tools">
-        <button className="btn ghost sm" onClick={() => openPrint("receipts")}><Icon name="print" size="sm" /> وصولات الزبائن</button>
+        <button className="btn ghost sm" onClick={() => openPrint("receipts")}><Icon name="print" size="sm" /> إيصالات الزبائن</button>
         <button className="btn ghost sm" onClick={() => openPrint("road")}><Icon name="route" size="sm" /> ورقة الطريق</button>
-        {!ro && st.delivered < st.clients && <button className="btn ghost sm" onClick={allDelivered}><Icon name="check" size="sm" /> وُزِّعت الكل</button>}
+        {!ro && st.delivered < st.clients && <button className="btn ghost sm" onClick={allDelivered}><Icon name="check" size="sm" /> تعليم الكل موزَّعًا</button>}
       </div>}
 
       {/* computer & tablet: the same columns as the paper sheet */}
@@ -594,7 +594,7 @@ export default function ManifestEdit() {
                   <td key={d} className="c">
                     {d === T && other(l) ? <OtherSelect l={l} i={i} /> : <>
                       <button type="button" className={`pay-chip d${d} ${paidAt(l, d) ? "on" : partAt(l, d) ? "part" : ""}`} disabled={ro} onClick={() => toggleAt(i, d)}
-                        aria-pressed={paidAt(l, d)} aria-label={`خالص في ${DEPOTS[d]}`}>{paidAt(l, d) ? "خالص" : partAt(l, d) ? <span className="ltr">{money(l.paid_amount)}</span> : "—"}</button>
+                        aria-pressed={paidAt(l, d)} aria-label={`مدفوع في ${DEPOTS[d]}`}>{paidAt(l, d) ? "مدفوع" : partAt(l, d) ? <span className="ltr">{money(l.paid_amount)}</span> : "—"}</button>
                       {d === T && !paidFrom(l) && !paidTo(l) && !ro && <OtherSelect l={l} i={i} />}
                     </>}
                   </td>))}
@@ -638,7 +638,7 @@ export default function ManifestEdit() {
               <label className="wide">الهاتف<input className="num" inputMode="tel" value={phoneField(l.phone)} disabled={ro} onChange={(e) => set(i, { phone: phoneIn(e.target.value) })} /></label>
             </div>
             <div className="lc-actions">
-              {[1, 2].map((d) => <button key={d} type="button" className={`pay-chip d${d} ${paidAt(l, d) ? "on" : partAt(l, d) ? "part" : ""}`} disabled={ro} onClick={() => toggleAt(i, d)}>خالص في {DEPOTS[d]}</button>)}
+              {[1, 2].map((d) => <button key={d} type="button" className={`pay-chip d${d} ${paidAt(l, d) ? "on" : partAt(l, d) ? "part" : ""}`} disabled={ro} onClick={() => toggleAt(i, d)}>مدفوع في {DEPOTS[d]}</button>)}
               <OtherSelect l={l} i={i} />
               <button type="button" className={`dlv-chip ${l.delivered ? "on" : ""}`} disabled={ro} onClick={() => set(i, { delivered: !l.delivered })}>{l.delivered ? "وُزِّعت ✓" : "لم تُوزَّع"}</button>
             </div>
@@ -700,9 +700,9 @@ function PrintDialog({ kind, lines, allCount, onClose, onPrint }: {
   const list = scope === "waiting" ? lines.filter((l) => !l.delivered) : lines;
   const opts: { v: ReceiptFormat | "road"; t: string; d: string; ico: any }[] = [
     { v: "a5", t: "وصل الزبون A5", d: FORMATS.a5 + " · عربي وفرنسي مع رمز QR", ico: "receipt" },
-    { v: "t80", t: "تيكي 80mm", d: "لطابعة الحانوت الحرارية", ico: "receipt" },
-    { v: "label", t: "ملصقة على الطرد", d: "100×70mm — الاسم والوجهة والرمز كبيرة", ico: "qr" },
-    ...(one ? [] : [{ v: "road" as const, t: "ورقة الطريق", d: "A4 بالعرض — كل الزبائن والمجاميع والتوقيعات", ico: "route" }]),
+    { v: "t80", t: "وصل حراري 80 مم", d: "للطابعة الحرارية الصغيرة", ico: "receipt" },
+    { v: "label", t: "ملصق على الطرد", d: "100×70 مم — الاسم والوجهة ورمز QR بخط كبير", ico: "qr" },
+    ...(one ? [] : [{ v: "road" as const, t: "ورقة الطريق", d: "A4 أفقية: كل الزبائن والمجاميع والتوقيعات", ico: "route" }]),
   ];
   return (
     <Modal title={one ? `طباعة وصل ${lines[0].client_name}` : "الطباعة"} onClose={onClose}>

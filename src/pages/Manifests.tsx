@@ -21,7 +21,7 @@ export default function Manifests() {
     const code = v.trim().toUpperCase();
     if (!/^\d+-\d{2}-[A-Z0-9]{4}$/.test(code)) return;
     const r = await sb.from("manifest_items").select("manifest_id").eq("code", code).maybeSingle();
-    if (r.data) nav(`/manifests/${r.data.manifest_id}`); else toast("لا يوجد طرد بهذا الكود", "bad");
+    if (r.data) nav(`/manifests/${r.data.manifest_id}`); else toast("لا يوجد طرد بهذا الرمز", "bad");
   }
 
   const { data, loading, error } = useAsync(async () => {
@@ -46,7 +46,7 @@ export default function Manifests() {
         </div>
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ maxWidth: 180 }} />
         <button className="btn sm ghost" onClick={() => setMonth("")}>كل الأشهر</button>
-        <input placeholder="بحث: رقم الرحلة، الشاحنة، السائق، أو كود الطرد ثم Enter…" value={q} onChange={(e) => setQ(e.target.value)}
+        <input placeholder="بحث: رقم الرحلة، الشاحنة، السائق، أو رمز الطرد ثم Enter…" value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") findParcel(q); }} />
       </div>
       <ErrorBox msg={error} />
@@ -55,7 +55,7 @@ export default function Manifests() {
           <table>
             <thead>
               <tr><th>رقم الرحلة</th><th>التاريخ</th><th>الاتجاه</th><th>الشاحنة</th><th>الزبائن</th><th>التوزيع</th>
-                <th className="num">المجموع</th><th className="num">خالص عند الإرسال</th><th className="num">يُدفع عند الوصول</th>
+                <th className="num">المجموع</th><th className="num">مدفوع عند الإرسال</th><th className="num">يُدفع عند الوصول</th>
                 <th className="num">ديون</th><th>الحالة</th></tr>
             </thead>
             <tbody>

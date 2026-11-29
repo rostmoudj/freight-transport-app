@@ -61,8 +61,8 @@ export default function Scan() {
     busy.current = false;
     const t = new Date().toLocaleTimeString("fr-DZ", { hour: "2-digit", minute: "2-digit", hour12: false });
     if (r.error) {
-      beep("bad"); setErr(r.error.message); setRes(null);
-      setLog((l) => [{ code, client: "", ok: false, t, msg: r.error!.message }, ...l].slice(0, 50));
+      const msg = r.error.message.replace("الكود", "الرمز"); beep("bad"); setErr(msg); setRes(null);
+      setLog((l) => [{ code, client: "", ok: false, t, msg }, ...l].slice(0, 50));
       return;
     }
     const d = r.data as any;
@@ -77,7 +77,7 @@ export default function Scan() {
       stream.current = s;
       setCamOn(true);
     } catch {
-      setCamErr("تعذّر فتح الكاميرا. اسمح للموقع باستعمال الكاميرا من إعدادات المتصفح، أو اكتب الكود باليد.");
+      setCamErr("تعذّر فتح الكاميرا. اسمح للموقع باستعمال الكاميرا من إعدادات المتصفح، أو اكتب الرمز يدويًا.");
     }
   }
   function stopCam() { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; setCamOn(false); }
@@ -136,9 +136,9 @@ export default function Scan() {
       </div>
       {camErr && <div className="alert warn">{camErr}</div>}
 
-      <small className="muted">أو اكتب كود الطرد المكتوب على الوصل:</small>
+      <small className="muted">أو اكتب رمز الطرد المكتوب على الوصل:</small>
       <form className="scan-manual" onSubmit={(e) => { e.preventDefault(); last.current = { code: "", at: 0 }; scan(manual); setManual(""); }}>
-        <input className="ltr" value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="793-05-K7Q4" aria-label="كود الطرد" />
+        <input className="ltr" value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="793-05-K7Q4" aria-label="رمز الطرد" />
         <button className="btn"><Icon name="check" size="sm" /> {cur.t}</button>
       </form>
 
