@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { dmy, money, norm, num, PAY_MODES, route, today } from "../lib/fmt";
-import { must, sb } from "../lib/supabase";
+import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 export default function Debts() {
@@ -13,7 +13,7 @@ export default function Debts() {
   const [mode, setMode] = useState<"all" | "unpaid" | "destination">("all");
   const [paying, setPaying] = useState<any>(null);
   const { data, loading, error, reload } = useAsync(async () =>
-    must(await sb.from("v_unpaid_items").select("*").order("manifest_date", { ascending: false }).limit(5000)), []);
+    fetchAll(() => sb.from("v_unpaid_items").select("*").order("manifest_date", { ascending: false }).order("id")), []);
 
   const nq = norm(q);
   const rows = (data ?? []).filter((r: any) => (mode === "all" || r.pay_mode === mode) && (!q || norm(r.client_name).includes(nq) || String(r.number).includes(q)));

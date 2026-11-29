@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { dmy, money, norm, num, PAY_MODES, route, today } from "../lib/fmt";
-import { must, sb } from "../lib/supabase";
+import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, ErrorBox, Field, Loading, Page, toast } from "../lib/ui";
 
 type Line = {
@@ -22,6 +22,7 @@ export default function ManifestEdit() {
   const isNew = id === "new";
   const nav = useNavigate();
   const { isStaff, profile } = useAuth();
+  const isStaffNow = isStaff;
   const [head, setHead] = useState<any>({
     number: "", manifest_date: today(), from_depot: profile?.depot_id ?? 1, to_depot: profile?.depot_id === 2 ? 1 : 2,
     vehicle_id: "", driver_id: "", kind: "regular", status: "open", notes: "", carrier_name: "", commission_rate: "",
@@ -41,7 +42,7 @@ export default function ManifestEdit() {
         const [v, d, c] = await Promise.all([
           sb.from("vehicles").select("*").eq("is_active", true).order("code"),
           sb.from("employees").select("id,full_name").eq("job", "driver").eq("is_active", true).order("full_name"),
-          sb.from("clients").select("id,name,phone,norm_name,has_account").eq("is_active", true).limit(10000),
+          fetchAll(() => sb.from("clients").select("id,name,phone,norm_name,has_account").eq("is_active", true).order("id")).then((data) => ({ data })),
         ]);
         setVehicles(v.data ?? []); setDrivers(d.data ?? []); setClients((c.data as any) ?? []);
         if (!isNew) {
@@ -52,17 +53,22 @@ export default function ManifestEdit() {
           setLines(it.length ? it.map((x: any) => ({
             ...x, phone: x.phone ?? "", qty_text: x.qty_text ?? "", details: x.details ?? "",
             amount: String(x.amount ?? ""), paid_amount: String(x.paid_amount ?? ""), pay_note: x.pay_note ?? "",
-          })) : [blank(1)]);
+          })).concat(isStaffNow ? [blank(it.length + 1)] : []) : [blank(1)]);
         } else {
-          // next number for this direction
-          const r = await sb.from("manifests").select("number").eq("from_depot", head.from_depot).order("number", { ascending: false }).limit(1);
-          setHead((h: any) => ({ ...h, number: r.data?.[0] ? r.data[0].number + 1 : "" }));
+          setHead((h: any) => ({ ...h, number: "" }));
         }
       } catch (e) { setErr((e as Error).message); }
       setLoading(false);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // new manifest: next free number for the chosen direction
+  useEffect(() => {
+    if (!isNew) return;
+    sb.from("manifests").select("number").eq("from_depot", Number(head.from_depot)).order("number", { ascending: false }).limit(1)
+      .then((r) => setHead((h: any) => ({ ...h, number: r.data?.[0] ? r.data[0].number + 1 : h.number })));
+  }, [isNew, head.from_depot]);
 
   const byNorm = useMemo(() => {
     const m = new Map<string, (typeof clients)[number]>();
@@ -120,7 +126,8 @@ export default function ManifestEdit() {
         phone: l.phone || null, qty_text: l.qty_text || null, qty: qtyOf(l.qty_text), details: l.details || null,
         amount: num(l.amount), pay_mode: l.pay_mode,
         paid_amount: l.pay_mode === "origin" ? num(l.amount) : num(l.paid_amount),
-        pay_note: l.pay_note || null, delivered: l.delivered, delivered_at: l.delivered ? new Date().toISOString() : null,
+        pay_note: l.pay_note || null, delivered: l.delivered,
+        delivered_at: l.delivered ? ((l as any).delivered_at ?? new Date().toISOString()) : null,
       }));
       // two passes avoid unique(line_no) clashes when lines are reordered
       const existing = rows.filter((r) => r.id);
@@ -141,7 +148,7 @@ export default function ManifestEdit() {
       if (ledger.length) must(await sb.from("client_ledger").insert(ledger));
       toast("تم الحفظ ✓");
       if (isNew) nav(`/manifests/${mid}`, { replace: true }); else setRemoved([]);
-    } catch (e) { setErr((e as Error).message.includes("duplicate") ? "رقم القائمة هذا موجود من قبل لنفس الاتجاه" : (e as Error).message); }
+    } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }
 
@@ -214,7 +221,7 @@ export default function ManifestEdit() {
         <table>
           <thead>
             <tr><th>#</th><th style={{ minWidth: 190 }}>الإسم</th><th>العدد</th><th style={{ minWidth: 150 }}>التفاصيل</th>
-              <th className="num">المبلغ</th><th style={{ minWidth: 150 }}>الدفع</th><th>ملاحظة الدفع</th><th>الهاتف</th><th>وزعت</th><th className="no-print" /></tr>
+              <th className="num">المبلغ</th><th style={{ minWidth: 180 }}>الدفع</th><th>ملاحظة الدفع</th><th>الهاتف</th><th>وزعت</th><th className="no-print" /></tr>
           </thead>
           <tbody>
             {lines.map((l, i) => (

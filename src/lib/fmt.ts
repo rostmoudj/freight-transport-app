@@ -63,3 +63,11 @@ export const num = (v: string | number | null | undefined) => {
   const n = Number(String(v).replace(/[\s,]/g, ""));
   return Number.isFinite(n) ? n : 0;
 };
+
+/** "2026-11" → ["2026-11-01", "2026-12-01"] (string math, no timezone shift) */
+export function monthRange(month: string): [string, string] {
+  const [y, m] = month.split("-").map(Number);
+  const ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1;
+  return [`${month}-01`, `${ny}-${String(nm).padStart(2, "0")}-01`];
+}
+export const thisMonth = () => today().slice(0, 7);

@@ -2,7 +2,7 @@ import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { dmy, money, num, today } from "../lib/fmt";
-import { must, sb } from "../lib/supabase";
+import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 const EXP: Record<string, string> = { fuel: "مازوت", food: "أكل", road: "طريق", repair: "تصليح", other: "أخرى" };
@@ -14,7 +14,7 @@ export default function Trips() {
   const [adding, setAdding] = useState(false);
   const { data, loading, error, reload } = useAsync(async () => {
     const [t, d] = await Promise.all([
-      sb.from("v_trips").select("*").order("start_date", { ascending: false }).limit(1000),
+      fetchAll(() => sb.from("v_trips").select("*").order("start_date", { ascending: false }).order("id")).then((data) => ({ data, error: null })),
       sb.from("employees").select("id,full_name").eq("job", "driver").order("full_name"),
     ]);
     return { trips: must(t), drivers: d.data ?? [] };
@@ -45,7 +45,7 @@ export default function Trips() {
           <tbody>{rows.map((t: any) => (
             <tr key={t.id} className="click" onClick={() => setOpen(t)}>
               <td className="ltr">{dmy(t.start_date)}</td><td>{t.driver_name}</td><td>{t.vehicle ?? "—"}</td>
-              <td className="num">{t.km ?? "—"}</td><td className="num">{t.km_start !== null ? t.km_rate : "—"}</td>
+              <td className="num">{t.km !== null && t.km !== undefined ? Number(t.km).toLocaleString("en-US") : "—"}</td><td className="num">{t.km_start !== null ? t.km_rate : "—"}</td>
               <td className="num">{money(t.km_amount)}</td><td className="num">{money(t.road_advance)}</td>
               <td className="num">{money(t.expenses)}</td><td className={`num ${t.road_left < 0 ? "neg" : ""}`}>{money(t.road_left)}</td>
               <td className="num"><b>{money(t.net_due)}</b></td>
@@ -112,7 +112,7 @@ function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: () => vo
   return (
     <Modal title={`رحلة ${t.driver_name} — ${dmy(t.start_date)}`} onClose={onClose} wide>
       <div className="grid c4" style={{ marginBottom: 12 }}>
-        <Stat label="كلم" value={t.km ?? "—"} sub={`${t.km_start ?? "?"} ← ${t.km_end ?? "?"}`} />
+        <Stat label="كلم" value={t.km !== null && t.km !== undefined ? Number(t.km).toLocaleString("en-US") : "—"} sub={`${t.km_start ?? "?"} ← ${t.km_end ?? "?"}`} />
         <Stat label="الكيلومتراج" value={money(t.km_amount)} sub={`× ${t.km_rate}`} />
         <Stat label="الباقي من مصاريف الطريق" value={money(t.road_left)} tone={t.road_left < 0 ? "bad" : "ok"} />
         <Stat label="الصافي للسائق" value={money(t.net_due)} tone="ok" sub={t.recorded_net !== null ? `في الملف: ${money(t.recorded_net)}` : undefined} />

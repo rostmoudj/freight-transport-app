@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { dmy, money, norm } from "../lib/fmt";
-import { must, sb } from "../lib/supabase";
+import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 export default function Clients() {
@@ -15,10 +15,12 @@ export default function Clients() {
   const [adding, setAdding] = useState(false);
 
   const { data, loading, error, reload } = useAsync(async () => {
-    let qb = sb.from("v_client_balances").select("*");
-    if (accountOnly) qb = qb.eq("has_account", true).order("balance", { ascending: false });
-    else qb = qb.order("name");
-    return must(await qb.limit(10000));
+    return fetchAll(() => {
+      let qb = sb.from("v_client_balances").select("*");
+      if (accountOnly) qb = qb.eq("has_account", true).order("balance", { ascending: false });
+      else qb = qb.order("name");
+      return qb.order("id");
+    });
   }, [accountOnly]);
 
   const nq = norm(q);

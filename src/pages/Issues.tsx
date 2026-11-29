@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { must, sb } from "../lib/supabase";
+import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Empty, ErrorBox, Loading, Page, useAsync } from "../lib/ui";
 
 const ST: Record<string, [string, string]> = { open: ["مفتوحة", "warn"], fixed: ["صُححت", "ok"], ignored: ["تجاهل", "muted"] };
@@ -7,7 +7,7 @@ const ST: Record<string, [string, string]> = { open: ["مفتوحة", "warn"], f
 export default function Issues() {
   const [cat, setCat] = useState("");
   const [st, setSt] = useState("open");
-  const { data, loading, error, reload } = useAsync(async () => must(await sb.from("import_issues").select("*").order("category").order("source").limit(5000)), []);
+  const { data, loading, error, reload } = useAsync(async () => fetchAll(() => sb.from("import_issues").select("*").order("category").order("source").order("id")), []);
   const rows = (data ?? []).filter((r: any) => (!cat || r.category === cat) && (!st || r.status === st));
   const cats: string[] = Array.from(new Set((data ?? []).map((r: any) => String(r.category))));
   async function mark(id: string, status: string) { must(await sb.from("import_issues").update({ status }).eq("id", id)); reload(); }

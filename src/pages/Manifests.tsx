@@ -2,8 +2,8 @@ import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { dmy, money, route } from "../lib/fmt";
-import { sb } from "../lib/supabase";
+import { dmy, money, monthRange, route, thisMonth } from "../lib/fmt";
+import { fetchAll, sb } from "../lib/supabase";
 import { Badge, Empty, ErrorBox, Loading, Page, useAsync } from "../lib/ui";
 
 const STATUS: Record<string, [string, string]> = {
@@ -14,20 +14,16 @@ export default function Manifests() {
   const nav = useNavigate();
   const { isStaff } = useAuth();
   const [dir, setDir] = useState<"all" | "1" | "2">("all");
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(thisMonth());
   const [q, setQ] = useState("");
 
   const { data, loading, error } = useAsync(async () => {
-    let qb = sb.from("v_manifest_totals").select("*").order("manifest_date", { ascending: false }).order("number", { ascending: false });
-    if (month) {
-      const [y, m] = month.split("-").map(Number);
-      const end = new Date(y, m, 1).toISOString().slice(0, 10);
-      qb = qb.gte("manifest_date", `${month}-01`).lt("manifest_date", end);
-    }
-    if (dir !== "all") qb = qb.eq("from_depot", Number(dir));
-    const r = await qb.limit(500);
-    if (r.error) throw new Error(r.error.message);
-    return r.data;
+    return fetchAll(() => {
+      let qb = sb.from("v_manifest_totals").select("*").order("manifest_date", { ascending: false }).order("number", { ascending: false }).order("id");
+      if (month) { const [a, b] = monthRange(month); qb = qb.gte("manifest_date", a).lt("manifest_date", b); }
+      if (dir !== "all") qb = qb.eq("from_depot", Number(dir));
+      return qb;
+    });
   }, [dir, month]);
 
   const rows = (data ?? []).filter((m: any) => !q || String(m.number).includes(q) || (m.vehicle ?? "").includes(q) || (m.driver ?? "").includes(q));

@@ -2,7 +2,7 @@ import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useAuth } from "../lib/auth";
 import { DEPOTS, dmy, money, norm, num, today } from "../lib/fmt";
-import { must, sb } from "../lib/supabase";
+import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 export default function Transfers() {
@@ -12,9 +12,11 @@ export default function Transfers() {
   const [adding, setAdding] = useState(false);
   const [paying, setPaying] = useState<any>(null);
   const { data, loading, error, reload } = useAsync(async () => {
-    let qb = sb.from("money_transfers").select("*").order("deposit_date", { ascending: false });
-    if (st !== "all") qb = qb.eq("status", st);
-    return must(await qb.limit(2000));
+    return fetchAll(() => {
+      let qb = sb.from("money_transfers").select("*").order("deposit_date", { ascending: false }).order("id");
+      if (st !== "all") qb = qb.eq("status", st);
+      return qb;
+    });
   }, [st]);
   const nq = norm(q);
   const rows = (data ?? []).filter((t: any) => !q || norm(t.sender_name).includes(nq) || norm(t.receiver_name ?? "").includes(nq));

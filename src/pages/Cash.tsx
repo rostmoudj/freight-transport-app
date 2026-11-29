@@ -2,8 +2,8 @@ import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { CATEGORIES, dmy, money, num, today } from "../lib/fmt";
-import { must, sb } from "../lib/supabase";
+import { CATEGORIES, dmy, money, monthRange, num, thisMonth, today } from "../lib/fmt";
+import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Card, Empty, ErrorBox, Field, Loading, Modal, Page, toast, useAsync } from "../lib/ui";
 
 const BOX_CLASS: Record<number, string> = { 1: "", 2: "alg", 3: "gen" };
@@ -12,7 +12,7 @@ const DENOMS = [2000, 1000, 500, 200, 100, 50, 20, 10, 5];
 export default function Cash() {
   const { profile, isBoss, isStaff } = useAuth();
   const [sp, setSp] = useSearchParams();
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(thisMonth());
   const [modal, setModal] = useState<null | "in" | "out" | "transfer" | "count">(null);
 
   const { data, loading, error, reload } = useAsync(async () => {
@@ -24,24 +24,21 @@ export default function Cash() {
     return { boxes: must(b), total: t.data, pending: tr.data ?? [] };
   }, []);
 
-  const boxes = data?.boxes ?? [];
+  const allBoxes = data?.boxes ?? [];
+  const seesAll = isBoss || profile?.role === "viewer";
+  const boxes = seesAll ? allBoxes : allBoxes.filter((b: any) => b.id === profile?.depot_id);
   const boxId = Number(sp.get("box") ?? (profile?.depot_id ?? boxes[0]?.id ?? 1));
   const box = boxes.find((b: any) => b.id === boxId) ?? boxes[0];
 
   const mv = useAsync(async () => {
     if (!box) return { moves: [], counts: [], transfers: [] };
-    let a = sb.from("cash_movements").select("*").eq("box_id", box.id).order("move_date").order("created_at");
-    let c = sb.from("cash_counts").select("*").eq("box_id", box.id).order("count_date", { ascending: false });
-    let t = sb.from("box_transfers").select("*").or(`from_box.eq.${box.id},to_box.eq.${box.id}`).order("move_date");
-    if (month) {
-      const [y, m] = month.split("-").map(Number);
-      const end = new Date(y, m, 1).toISOString().slice(0, 10);
-      a = a.gte("move_date", `${month}-01`).lt("move_date", end);
-      c = c.gte("count_date", `${month}-01`).lt("count_date", end);
-      t = t.gte("move_date", `${month}-01`).lt("move_date", end);
-    }
-    const [x, y, z] = await Promise.all([a.limit(3000), c.limit(100), t.limit(500)]);
-    return { moves: must(x), counts: must(y), transfers: must(z) };
+    const [m1, m2] = month ? monthRange(month) : ["0001-01-01", "9999-12-31"];
+    const [x, y, z] = await Promise.all([
+      fetchAll(() => sb.from("cash_movements").select("*").eq("box_id", box.id).gte("move_date", m1).lt("move_date", m2).order("move_date").order("created_at").order("id")),
+      fetchAll(() => sb.from("cash_counts").select("*").eq("box_id", box.id).gte("count_date", m1).lt("count_date", m2).order("count_date", { ascending: false }).order("id")),
+      fetchAll(() => sb.from("box_transfers").select("*").or(`from_box.eq.${box.id},to_box.eq.${box.id}`).gte("move_date", m1).lt("move_date", m2).order("move_date").order("id")),
+    ]);
+    return { moves: x, counts: y, transfers: z };
   }, [box?.id, month]);
 
   async function receive(t: any) {
@@ -77,7 +74,7 @@ export default function Cash() {
             <small className="ltr">+{money(b.total_in)} / −{money(b.total_out)}</small>
           </div>
         ))}
-        {data?.total && boxes.length === 3 && (
+        {data?.total && seesAll && boxes.length === 3 && (
           <div className="box-card total"><span>الرصيد الكلي (الثلاث صناديق)</span><strong>{money(data.total.grand_total)}</strong>
             <small>في الطريق: <span className="ltr">{money(data.total.in_transit)}</span></small></div>
         )}

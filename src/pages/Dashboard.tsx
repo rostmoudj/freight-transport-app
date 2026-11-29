@@ -1,26 +1,27 @@
 import { Icon } from "../lib/icons";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { dmy, money, route } from "../lib/fmt";
-import { sb } from "../lib/supabase";
+import { dmy, money, monthRange, route, thisMonth } from "../lib/fmt";
+import { fetchAll, sb } from "../lib/supabase";
 import { Badge, Card, ErrorBox, Loading, Page, Stat, useAsync } from "../lib/ui";
 
 export default function Dashboard() {
-  const { profile, isStaff } = useAuth();
+  const { profile, isStaff, isBoss } = useAuth();
   const nav = useNavigate();
   const { data, loading, error } = useAsync(async () => {
     if (!isStaff && profile?.role === "driver") return null;
-    const month = new Date().toISOString().slice(0, 7);
+    const [m1, m2] = monthRange(thisMonth());
     const [boxes, total, debts, recent, monthRows, topClients] = await Promise.all([
       sb.from("v_cash_balances").select("*").order("id"),
       sb.from("v_cash_total").select("*").maybeSingle(),
-      sb.from("v_unpaid_items").select("remaining"),
+      fetchAll(() => sb.from("v_unpaid_items").select("id,remaining").order("id")).then((data) => ({ data })),
       sb.from("v_manifest_totals").select("*").order("manifest_date", { ascending: false }).limit(8),
-      sb.from("v_manifest_totals").select("total,from_depot").gte("manifest_date", `${month}-01`),
+      sb.from("v_manifest_totals").select("total,from_depot").gte("manifest_date", m1).lt("manifest_date", m2),
       sb.from("v_client_balances").select("id,name,balance").eq("has_account", true).order("balance", { ascending: false }).limit(6),
     ]);
     return {
-      boxes: boxes.data ?? [], total: total.data,
+      boxes: (boxes.data ?? []).filter((b: any) => isBoss || profile?.role === "viewer" || b.id === profile?.depot_id),
+      total: isBoss || profile?.role === "viewer" ? total.data : null,
       debt: (debts.data ?? []).reduce((s: number, r: any) => s + Number(r.remaining), 0),
       debtCount: debts.data?.length ?? 0,
       recent: recent.data ?? [],

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../lib/auth";
-import { must, sb } from "../lib/supabase";
+import { must, sb, tr } from "../lib/supabase";
 import { Card, ErrorBox, Page, useAsync } from "../lib/ui";
 
 // insertion order respects foreign keys
@@ -51,8 +51,13 @@ export default function ImportPage() {
         const t = tables[k], rows = bundle.tables[t];
         for (let i = 0; i < rows.length; i += 400) {
           const chunk = rows.slice(i, i + 400);
-          const { error } = await sb.from(t).insert(chunk);
-          if (error) throw new Error(`${LABELS[t]}: ${error.message}`);
+          // same file imported twice → rows with the same id are skipped, nothing is duplicated
+          const { error } = await sb.from(t).upsert(chunk, { onConflict: "id", ignoreDuplicates: true });
+          if (error) {
+            if (/duplicate key|unique/i.test(error.message))
+              throw new Error(`${LABELS[t]}: هذه البيانات موجودة في البرنامج من قبل (ملف آخر استورد قبل). ما تعاودش الاستيراد — البيانات راهي.`);
+            throw new Error(`${LABELS[t]}: ${tr(error.message)}`);
+          }
           l[k].done = Math.min(i + 400, rows.length); setLog([...l]);
         }
       }
