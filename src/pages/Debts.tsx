@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DEPOTS, PAY_MODES, dmy, money, norm, num, phone, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
+import { StampIcon } from "../lib/stamp";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 export default function Debts() {
@@ -79,7 +80,7 @@ export default function Debts() {
         <div className="table-wrap">
           <table>
             <thead><tr><th>الرحلة</th><th>التاريخ</th><th>الاتجاه</th><th>الاسم</th><th>العدد</th><th>التفاصيل</th>
-              <th>النوع</th><th className="num">المبلغ</th><th className="num">المتبقي</th><th>الهاتف</th>{canCollect && <th className="no-print" />}</tr></thead>
+              <th>النوع</th><th className="num">المبلغ</th><th className="num">المتبقي</th><th>الهاتف</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" />{canCollect && <th className="no-print" />}</tr></thead>
             <tbody>
               {rows.slice(0, limit).map((r: any) => (
                 <tr key={r.id} className={overdue(r.manifest_date) ? "late" : ""}>
@@ -90,11 +91,12 @@ export default function Debts() {
                   <td><Badge tone={PAY_MODES[r.pay_mode]?.tone}>{PAY_MODES[r.pay_mode]?.label}</Badge></td>
                   <td className="num">{money(r.amount)}</td><td className="num neg"><b>{money(r.remaining)}</b></td>
                   <td className="ltr">{phone(r.phone)}</td>
+                  <td className="stamp-col no-print"><StampIcon table="manifest_items" id={r.id} title={`طرد ${r.client_name}`} /></td>
                   {canCollect && <td className="no-print"><button className="btn sm green" onClick={() => setPaying(r)}>تحصيل</button></td>}
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={8}>عدد الطرود: {rows.length}</td><td className="num">{money(sum)}</td><td colSpan={canCollect ? 2 : 1} /></tr></tfoot>
+            <tfoot><tr><td colSpan={8}>عدد الطرود: {rows.length}</td><td className="num">{money(sum)}</td><td colSpan={canCollect ? 3 : 2} /></tr></tfoot>
           </table>
           {rows.length > limit && <div className="row" style={{ padding: 10, justifyContent: "center" }}>
             <button className="btn ghost" onClick={() => setLimit(limit + 500)}>عرض المزيد ({rows.length - limit} متبقية)</button></div>}

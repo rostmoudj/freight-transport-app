@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DEPOTS, dmy, money, monthRange, thisMonth } from "../lib/fmt";
 import { fetchAll, sb } from "../lib/supabase";
+import { StampIcon } from "../lib/stamp";
 import { Badge, Empty, ErrorBox, Loading, Page, toast, useAsync } from "../lib/ui";
 
 const STATUS: Record<string, [string, string]> = {
@@ -56,7 +57,7 @@ export default function Manifests() {
             <thead>
               <tr><th>رقم الرحلة</th><th>التاريخ</th><th>الاتجاه</th><th>الشاحنة</th><th>الزبائن</th><th>التوزيع</th>
                 <th className="num">المجموع</th><th className="num">مدفوع عند الإرسال</th><th className="num">يُدفع عند الوصول</th>
-                <th className="num">ديون</th><th>الحالة</th></tr>
+                <th className="num">ديون</th><th>الحالة</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" /></tr>
             </thead>
             <tbody>
               {rows.map((m: any) => (
@@ -72,10 +73,11 @@ export default function Manifests() {
                   <td className="num">{money(m.to_collect_dest)}</td>
                   <td className={`num ${Number(m.unpaid) > 0 ? "neg" : ""}`}>{money(m.unpaid)}</td>
                   <td><Badge tone={STATUS[m.status]?.[1]}>{STATUS[m.status]?.[0]}</Badge></td>
+                  <td className="stamp-col no-print" onClick={(ev) => ev.stopPropagation()}><StampIcon table="manifests" id={m.id} title={`الرحلة ${m.number}`} /></td>
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={6}>عدد الرحلات: {rows.length}</td><td className="num">{money(sum)}</td><td colSpan={4} /></tr></tfoot>
+            <tfoot><tr><td colSpan={6}>عدد الرحلات: {rows.length}</td><td className="num">{money(sum)}</td><td colSpan={5} /></tr></tfoot>
           </table>
         </div>
       )}

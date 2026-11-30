@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { dmy, money, norm, num, phone, phoneField, phoneIn } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
+import { StampIcon } from "../lib/stamp";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 export default function Clients() {
@@ -48,7 +49,7 @@ export default function Clients() {
       {loading ? <Loading /> : rows.length === 0 ? <Empty>لا يوجد زبائن.</Empty> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>الاسم</th><th>الهاتف</th><th>النوع</th><th className="num">رصيد 2025</th><th className="num">الرصيد</th><th>آخر حركة</th></tr></thead>
+            <thead><tr><th>الاسم</th><th>الهاتف</th><th>النوع</th><th className="num">رصيد 2025</th><th className="num">الرصيد</th><th>آخر حركة</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" /></tr></thead>
             <tbody>
               {rows.slice(0, 600).map((c: any) => (
                 <tr key={c.id} className="click" onClick={() => nav(`/clients/${c.id}`)}>
@@ -58,6 +59,7 @@ export default function Clients() {
                   <td className="num">{Number(c.opening_balance) ? money(c.opening_balance) : "—"}</td>
                   <td className={`num ${c.balance > 0 ? "neg" : c.balance < 0 ? "pos" : ""}`}><b>{money(c.balance)}</b></td>
                   <td className="ltr">{dmy(c.last_entry)}</td>
+                  <td className="stamp-col no-print" onClick={(ev) => ev.stopPropagation()}><StampIcon table="clients" id={c.id} title={c.name} /></td>
                 </tr>
               ))}
             </tbody>

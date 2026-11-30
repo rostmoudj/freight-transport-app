@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth";
 import { PAY_MODES, dmy, money, norm, num, phone, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { attempt, Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
+import { Stamp, StampIcon } from "../lib/stamp";
 import { ClientForm } from "./Clients";
 
 const KINDS: Record<string, string> = { charge: "عليه", payment: "دفعة", adjustment: "تسوية", advance: "سلفة", purchase: "شراء منه" };
@@ -42,6 +43,7 @@ export default function ClientDetail() {
       {can("clients.merge") && <button className="btn ghost" onClick={() => setMerge(true)}>دمج مع زبون آخر</button>}
       <button className="btn ghost" onClick={() => window.print()} aria-label="طباعة" title="طباعة"><Icon name="print" size="sm" /></button>
     </>}>
+      <div className="page-stamp no-print"><Stamp row={c} /><StampIcon table="clients" id={c.id} row={c} title={c.name} /></div>
       <div className="print-only"><h2>Trans Speed — كشف حساب: {c.name}</h2><p className="ltr">{dmy(today())}</p></div>
       <div className="grid c4" style={{ marginBottom: 14 }}>
         <Stat icon="banknote" label="الرصيد الحالي" value={money(bal?.balance)} tone={Number(bal?.balance) > 0 ? "bad" : "ok"}
@@ -59,9 +61,9 @@ export default function ClientDetail() {
       {tab === "ledger" ? (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>الكمية</th><th>رقم الوصل</th><th className="num">المبلغ</th><th className="num">الرصيد</th>{canDel && <th className="no-print" />}</tr></thead>
+            <thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>الكمية</th><th>رقم الوصل</th><th className="num">المبلغ</th><th className="num">الرصيد</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" />{canDel && <th className="no-print" />}</tr></thead>
             <tbody>
-              <tr><td colSpan={5}><b>رصيد 2025</b></td><td className="num">{money(c.opening_balance)}</td><td className="num">{money(run)}</td>{canDel && <td className="no-print" />}</tr>
+              <tr><td colSpan={5}><b>رصيد 2025</b></td><td className="num">{money(c.opening_balance)}</td><td className="num">{money(run)}</td><td className="no-print" />{canDel && <td className="no-print" />}</tr>
               {led.map((l: any) => {
                 run += Number(l.amount);
                 return (
@@ -71,6 +73,7 @@ export default function ClientDetail() {
                     <td>{l.description}</td><td>{l.qty_text}</td><td className="ltr">{l.ref}</td>
                     <td className={`num ${l.amount < 0 ? "pos" : ""}`}>{money(l.amount)}</td>
                     <td className="num"><b>{money(run)}</b></td>
+                    <td className="stamp-col no-print"><StampIcon table="client_ledger" id={l.id} row={l} title={l.description || KINDS[l.kind]} /></td>
                     {canDel && <td className="no-print">
                       <button className="icon-btn" title="حذف" aria-label="حذف العملية" onClick={async () => {
                         if (!confirm("حذف هذه العملية؟ تُحذف معها حركة الصندوق المرتبطة بها إن وُجدت.")) return;
@@ -80,13 +83,13 @@ export default function ClientDetail() {
                 );
               })}
             </tbody>
-            <tfoot><tr><td colSpan={6}>الرصيد النهائي</td><td className="num">{money(run)}</td>{canDel && <td className="no-print" />}</tr></tfoot>
+            <tfoot><tr><td colSpan={6}>الرصيد النهائي</td><td className="num">{money(run)}</td><td className="no-print" />{canDel && <td className="no-print" />}</tr></tfoot>
           </table>
         </div>
       ) : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>الرحلة</th><th>التاريخ</th><th>العدد</th><th>التفاصيل</th><th className="num">المبلغ</th><th>الدفع</th><th>سُلِّم</th></tr></thead>
+            <thead><tr><th>الرحلة</th><th>التاريخ</th><th>العدد</th><th>التفاصيل</th><th className="num">المبلغ</th><th>الدفع</th><th>سُلِّم</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" /></tr></thead>
             <tbody>
               {items.map((i: any) => (
                 <tr key={i.id} className="click" onClick={() => nav(`/manifests/${i.manifest_id}`)}>
@@ -94,6 +97,7 @@ export default function ClientDetail() {
                   <td>{i.qty_text}</td><td>{i.details}</td><td className="num">{money(i.amount)}</td>
                   <td><Badge tone={PAY_MODES[i.pay_mode]?.tone}>{PAY_MODES[i.pay_mode]?.label}</Badge></td>
                   <td>{i.delivered ? "✓" : "—"}</td>
+                  <td className="stamp-col no-print" onClick={(ev) => ev.stopPropagation()}><StampIcon table="manifest_items" id={i.id} row={i} title={`طرد ${i.details ?? ""}`} /></td>
                 </tr>
               ))}
             </tbody>

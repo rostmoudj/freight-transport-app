@@ -23,6 +23,7 @@ const Prices = lazy(() => import("./pages/Prices"));
 const Scan = lazy(() => import("./pages/Scan"));
 const Deliver = lazy(() => import("./pages/Deliver"));
 const Today = lazy(() => import("./pages/Today"));
+const Audit = lazy(() => import("./pages/Audit"));
 import WhatsNew, { APP_VERSION } from "./pages/WhatsNew";
 import { QuickSearch } from "./lib/QuickSearch";
 
@@ -42,6 +43,7 @@ const NAV: Item[] = [
   { to: "/employees", label: "العمال", ico: "worker", color: "#ec4899", perm: "employees.view" },
 ];
 const ADMIN: Item[] = [
+  { to: "/audit", label: "سجل العمليات", ico: "clock", color: "#64748b", perm: "audit.view" },
   { to: "/issues", label: "ملاحظات الاستيراد", ico: "alert", color: "#eab308", perm: "issues.view" },
   { to: "/import", label: "استيراد البيانات", ico: "upload", color: "#06b6d4", admin: true },
   { to: "/settings", label: "الإعدادات", ico: "sliders", color: "#64748b", perm: ["settings.edit", "employees.edit"] },
@@ -219,6 +221,7 @@ export default function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/import" element={<ImportPage />} />
             <Route path="/issues" element={<Issues />} />
+            <Route path="/audit" element={<Audit />} />
             <Route path="/prices" element={<Prices />} />
             <Route path="/scan" element={<Scan />} />
             <Route path="/deliver" element={<Deliver />} />

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { DEPOTS, dmy, money, num, phone, phoneField, phoneIn, today } from "../lib/fmt";
 import { must, sb } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
+import { StampIcon } from "../lib/stamp";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 const JOBS: Record<string, string> = { manager: "مُسيِّر", depot_agent: "عون مخزن", driver: "سائق", worker: "عامل", other: "أخرى" };
@@ -25,13 +26,14 @@ export default function Employees() {
       <ErrorBox msg={error} />
       {loading ? <Loading /> : rows.length === 0 ? <Empty>لا يوجد عمال.</Empty> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>الاسم</th><th>الوظيفة</th><th>المخزن</th><th className="num">المستحق</th><th className="num">المدفوع</th><th className="num">المتبقي له</th><th>الحالة</th></tr></thead>
+          <thead><tr><th>الاسم</th><th>الوظيفة</th><th>المخزن</th><th className="num">المستحق</th><th className="num">المدفوع</th><th className="num">المتبقي له</th><th>الحالة</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" /></tr></thead>
           <tbody>{rows.map((e: any) => (
             <tr key={e.id} className="click" onClick={() => setOpen(e)}>
               <td><b>{e.full_name}</b></td><td>{JOBS[e.job]}</td><td>{DEPOTS[e.depot_id] ?? "—"}</td>
               <td className="num">{money(e.earned)}</td><td className="num">{money(e.paid)}</td>
               <td className={`num ${e.balance > 0 ? "neg" : ""}`}><b>{money(e.balance)}</b></td>
               <td>{e.is_active ? <Badge tone="ok">في الخدمة</Badge> : <Badge tone="muted">خارج الخدمة</Badge>}</td>
+              <td className="stamp-col no-print" onClick={(ev) => ev.stopPropagation()}><StampIcon table="employees" id={e.id} title={e.full_name} /></td>
             </tr>))}</tbody>
         </table></div>
       )}
@@ -92,10 +94,10 @@ function EmployeeLedger({ emp, onClose, onEdit, onChanged }: { emp: any; onClose
     <Modal title={`حساب ${emp.full_name}`} onClose={onClose} wide>
       {can("employees.edit") && <div className="row" style={{ marginBottom: 10 }}><button className="btn sm ghost" onClick={onEdit}>تعديل المعلومات</button></div>}
       <table>
-        <thead><tr><th>التاريخ</th><th>النوع</th><th>الأيام</th><th>ملاحظة</th><th className="num">المبلغ</th><th className="num">المتبقي له</th></tr></thead>
+        <thead><tr><th>التاريخ</th><th>النوع</th><th>الأيام</th><th>ملاحظة</th><th className="num">المبلغ</th><th className="num">المتبقي له</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" /></tr></thead>
         <tbody>{(data ?? []).map((l: any) => { run += Number(l.amount); return (
           <tr key={l.id}><td className="ltr">{dmy(l.entry_date)}</td><td>{KINDS[l.kind]}</td><td className="num">{l.days ?? ""}</td><td>{l.note}</td>
-            <td className={`num ${l.amount < 0 ? "neg" : "pos"}`}>{money(l.amount)}</td><td className="num"><b>{money(run)}</b></td></tr>); })}
+            <td className={`num ${l.amount < 0 ? "neg" : "pos"}`}>{money(l.amount)}</td><td className="num"><b>{money(run)}</b></td><td className="stamp-col no-print"><StampIcon table="employee_ledger" id={l.id} row={l} title={KINDS[l.kind]} /></td></tr>); })}
         </tbody>
       </table>
       <div className="form" style={{ marginTop: 14, gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))" }}>

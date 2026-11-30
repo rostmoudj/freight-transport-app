@@ -10,11 +10,13 @@ import { TripDetail, TripForm } from "./Trips";
 import { ClientPicker } from "../lib/ClientPicker";
 import { PriceBook, itemKey, type PriceRow } from "../lib/prices";
 import { parcelMessage, waLink } from "../lib/wa";
+import { Stamp, StampIcon } from "../lib/stamp";
 
 type Line = {
   id?: string; uid: string; line_no: number; client_id: string | null; client_name: string; phone: string;
   qty_text: string; details: string; amount: string; pay_mode: string; paid_amount: string;
   pay_note: string; delivered: boolean; code?: string | null;
+  created_at?: string | null; created_by?: string | null; updated_at?: string | null; updated_by?: string | null;
   /** amount filled from the price memory (replaced again if the item changes) */
   sug?: "client" | "general" | null;
   loaded_at?: string | null; arrived_at?: string | null;
@@ -341,10 +343,17 @@ export default function ManifestEdit() {
       existing.forEach((x) => orig.current.set(x.id!, { ...x.o, ...x.row, id: x.id }));
       inserted.forEach((r: any) => orig.current.set(r.id, r));
       // give the page the new ids without touching anything typed meanwhile
+      const byId = new Map(inserted.map((r: any) => [r.id, r]));
+      const touched = new Set(existing.map((x) => x.id));
+      const nowIso = new Date().toISOString();
       setLinesRaw((ls) => ls.map((l) => {
         const nid = !l.id ? idOf.get(l.uid) : undefined;
         const ncid = !l.client_id ? newClient.get(l.uid) : undefined;
-        return nid || ncid ? { ...l, ...(nid ? { id: nid, code: codeOf.get(l.uid) } : {}), ...(ncid ? { client_id: ncid } : {}) } : l;
+        // who/when: from the server for new lines, «me, now» for the lines just changed
+        const ins = nid ? byId.get(nid) : undefined;
+        const st = ins ? { created_at: ins.created_at, created_by: ins.created_by }
+          : l.id && touched.has(l.id) ? { updated_at: nowIso, updated_by: profile?.user_id ?? null } : null;
+        return nid || ncid || st ? { ...l, ...(nid ? { id: nid, code: codeOf.get(l.uid) } : {}), ...(ncid ? { client_id: ncid } : {}), ...(st ?? {}) } : l;
       }));
       setRemovedRaw((r) => r.filter((x) => !removed.includes(x)));
       savedVersion.current = startVersion;
@@ -479,8 +488,9 @@ export default function ManifestEdit() {
   const Extras = (l: Line, i: number) => {
     const u = usual(l), brief = BriefRow({ l, i }), wa = WaBtn(l);
     const isNew = !!(l.client_name && !l.client_id);
-    if (!isNew && !l.code && !wa && !l.sug && u === null && !brief) return null;
+    if (!isNew && !l.code && !l.id && !wa && !l.sug && u === null && !brief) return null;
     return (<>
+      {l.id && <StampIcon table="manifest_items" id={l.id} row={l} title={`طرد ${l.client_name}`} />}
       {isNew && <small className="new-client">زبون جديد</small>}
       {l.code && <button type="button" className="parcel-code" title="طباعة وصل هذا الزبون" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span>{Marks(l)}</button>}
       {wa}
@@ -594,6 +604,7 @@ export default function ManifestEdit() {
       </div></div>}
 
       {tab === "driver" && !isNew ? <DriverTab manifestId={tripId!} head={head} drivers={drivers} /> : (<>
+      {!isNew && <div className="trip-stamp no-print"><Stamp row={head} />{tripId && <StampIcon table="manifests" id={tripId} row={head} title={`الرحلة ${head.number}`} />}</div>}
       <details className="card no-print trip-info" open={isNew}>
         <summary>معلومات الرحلة (الرقم، التاريخ، الاتجاه، الشاحنة، السائق)</summary>
         <fieldset disabled={ro} style={{ border: 0, padding: 0, margin: "10px 0 0" }}>
@@ -700,6 +711,7 @@ export default function ManifestEdit() {
             {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}
             {l.code && <button type="button" className="parcel-code" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span>{Marks(l)} · طباعة الوصل</button>}
             {WaBtn(l)}
+            {l.id && <StampIcon table="manifest_items" id={l.id} row={l} title={`طرد ${l.client_name}`} />}
             {BriefRow({ l, i })}
             <div className="lc-grid">
               <label>العدد<input value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} /></label>

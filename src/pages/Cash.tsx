@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { CATEGORIES, dmy, money, monthRange, num, thisMonth, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
+import { StampIcon } from "../lib/stamp";
 import { attempt, Badge, Btn, Card, Empty, ErrorBox, Field, Loading, Modal, Page, toast, useAsync } from "../lib/ui";
 
 const BOX_CLASS: Record<number, string> = { 1: "", 2: "alg", 3: "gen" };
@@ -51,10 +52,10 @@ export default function Cash() {
   const name = (id: number) => boxes.find((b: any) => b.id === id)?.name_ar ?? ["", "صندوق القرارة", "صندوق الجزائر", "الصندوق العام"][id];
   const myBoxes = allAccess ? [1, 2, 3] : boxes.map((b: any) => b.id);
   const lines = [
-    ...(mv.data?.moves ?? []).map((m: any) => ({ date: m.move_date, desc: m.description, cat: CATEGORIES[m.category] ?? m.category, inn: m.direction === "in" ? Number(m.amount) : 0, out: m.direction === "out" ? Number(m.amount) : 0, id: m.id, kind: "m" })),
+    ...(mv.data?.moves ?? []).map((m: any) => ({ date: m.move_date, desc: m.description, cat: CATEGORIES[m.category] ?? m.category, inn: m.direction === "in" ? Number(m.amount) : 0, out: m.direction === "out" ? Number(m.amount) : 0, id: m.id, kind: "m", st: m })),
     ...(mv.data?.transfers ?? []).map((t: any) => t.from_box === box?.id
-      ? { date: t.move_date, desc: `تحويل إلى ${name(t.to_box)}${t.note ? " — " + t.note : ""}`, cat: t.received ? "تحويل" : "تحويل (في الطريق)", inn: 0, out: Number(t.amount), id: t.id, kind: "t" }
-      : t.received ? { date: t.move_date, desc: `تحويل من ${name(t.from_box)}${t.note ? " — " + t.note : ""}`, cat: "تحويل", inn: Number(t.amount), out: 0, id: t.id, kind: "t" } : null),
+      ? { date: t.move_date, desc: `تحويل إلى ${name(t.to_box)}${t.note ? " — " + t.note : ""}`, cat: t.received ? "تحويل" : "تحويل (في الطريق)", inn: 0, out: Number(t.amount), id: t.id, kind: "t", st: t }
+      : t.received ? { date: t.move_date, desc: `تحويل من ${name(t.from_box)}${t.note ? " — " + t.note : ""}`, cat: "تحويل", inn: Number(t.amount), out: 0, id: t.id, kind: "t", st: t } : null),
   ].filter(Boolean).sort((a: any, b: any) => a.date.localeCompare(b.date)) as any[];
   const tin = lines.reduce((s, l) => s + l.inn, 0), tout = lines.reduce((s, l) => s + l.out, 0);
 
@@ -99,12 +100,13 @@ export default function Cash() {
       {mv.loading ? <Loading /> : mv.error ? null : lines.length === 0 ? <Empty>لا توجد حركات في هذه الفترة.</Empty> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>التاريخ</th><th>البيان</th><th>الصنف</th><th className="num">الإيرادات</th><th className="num">المصروفات</th>{canDel && <th />}</tr></thead>
+            <thead><tr><th>التاريخ</th><th>البيان</th><th>الصنف</th><th className="num">الإيرادات</th><th className="num">المصروفات</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" />{canDel && <th />}</tr></thead>
             <tbody>
               {lines.map((l) => (
                 <tr key={l.kind + l.id}>
                   <td className="ltr">{dmy(l.date)}</td><td>{l.desc}</td><td><Badge tone="muted">{l.cat}</Badge></td>
                   <td className="num pos">{l.inn ? money(l.inn) : ""}</td><td className="num neg">{l.out ? money(l.out) : ""}</td>
+                  <td className="stamp-col no-print"><StampIcon table={l.kind === "m" ? "cash_movements" : "box_transfers"} id={l.id} row={(l as any).st} title={l.desc} /></td>
                   {canDel && <td>{l.kind === "m" && <button className="icon-btn" title="حذف" aria-label="حذف الحركة" onClick={async () => {
                     if (!confirm("حذف هذه الحركة؟ إن كانت تحصيلًا أو دفعة زبون فسيُلغى أثرها هناك أيضًا.")) return;
                     if (await attempt(async () => must(await sb.from("cash_movements").delete().eq("id", l.id)), "تم الحذف ✓")) { reload(); mv.reload(); }
@@ -112,7 +114,7 @@ export default function Cash() {
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={3}>مجموع الفترة — الفرق: <span className="ltr">{money(tin - tout)}</span></td><td className="num">{money(tin)}</td><td className="num">{money(tout)}</td>{canDel && <td />}</tr></tfoot>
+            <tfoot><tr><td colSpan={3}>مجموع الفترة — الفرق: <span className="ltr">{money(tin - tout)}</span></td><td className="num">{money(tin)}</td><td className="num">{money(tout)}</td><td className="no-print" />{canDel && <td />}</tr></tfoot>
           </table>
         </div>
       )}
@@ -120,8 +122,8 @@ export default function Cash() {
       {(mv.data?.counts ?? []).length > 0 && (
         <Card title="جرد الصندوق بالفئات">
           <table>
-            <thead><tr><th>التاريخ</th><th className="num">المبلغ المجرود</th><th>ملاحظة</th></tr></thead>
-            <tbody>{mv.data!.counts.map((c: any) => <tr key={c.id}><td className="ltr">{dmy(c.count_date)}</td><td className="num">{money(c.total)}</td><td>{c.note}</td></tr>)}</tbody>
+            <thead><tr><th>التاريخ</th><th className="num">المبلغ المجرود</th><th>ملاحظة</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" /></tr></thead>
+            <tbody>{mv.data!.counts.map((c: any) => <tr key={c.id}><td className="ltr">{dmy(c.count_date)}</td><td className="num">{money(c.total)}</td><td>{c.note}</td><td className="stamp-col no-print"><StampIcon table="cash_counts" id={c.id} row={c} title="جرد الصندوق" /></td></tr>)}</tbody>
           </table>
         </Card>
       )}

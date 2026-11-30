@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAuth } from "../lib/auth";
 import { DEPOTS, dmy, money, norm, num, phone, phoneField, phoneIn, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
+import { StampIcon } from "../lib/stamp";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 export default function Transfers() {
@@ -40,7 +41,7 @@ export default function Transfers() {
       {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد حوالات.</Empty> : (
         <div className="table-wrap"><table>
           <thead><tr><th>تاريخ الإيداع</th><th>الاتجاه</th><th>المودِع</th><th>المستفيد</th><th className="num">المبلغ</th>
-            <th className="num">العمولة</th><th className="num">المدفوع</th><th>الحالة</th>{canPay && <th />}</tr></thead>
+            <th className="num">العمولة</th><th className="num">المدفوع</th><th>الحالة</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" />{canPay && <th />}</tr></thead>
           <tbody>{rows.map((t: any) => (
             <tr key={t.id}>
               <td className="ltr">{dmy(t.deposit_date)}</td><td>من {DEPOTS[t.from_depot]} إلى {DEPOTS[t.to_depot]}</td>
@@ -49,6 +50,7 @@ export default function Transfers() {
               <td className="num"><b>{money(t.amount)}</b></td><td className="num">{money(t.commission)}</td>
               <td className="num">{t.paid_amount !== null ? money(t.paid_amount) : "—"}</td>
               <td>{t.status === "paid" ? <Badge tone="ok">دُفعت {dmy(t.paid_date)}</Badge> : t.status === "pending" ? <Badge tone="warn">تنتظر</Badge> : <Badge tone="muted">ملغاة</Badge>}</td>
+              <td className="stamp-col no-print"><StampIcon table="money_transfers" id={t.id} row={t} title={`حوالة ${t.sender_name}`} /></td>
               {canPay && <td>{t.status === "pending" && <button className="btn sm green" onClick={() => setPaying(t)}>دفع للمستفيد</button>}</td>}
             </tr>))}
           </tbody>

@@ -55,7 +55,8 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: "issues.view", label: "الاطلاع على ملاحظات الاستيراد" },
     { key: "issues.resolve", label: "معالجة ملاحظات الاستيراد" },
     { key: "settings.edit", label: "تعديل الإعدادات العامة والشاحنات" },
-    { key: "audit.view", label: "سجل العمليات" },
+    { key: "audit.view", label: "صفحة سجل العمليات (كل ما قام به الجميع)" },
+    { key: "history.view", label: "عرض سجل التعديلات لكل عنصر (زر الساعة)" },
   ] },
 ];
 

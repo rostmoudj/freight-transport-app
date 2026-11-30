@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { dmy, int, money, num, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
+import { StampIcon } from "../lib/stamp";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 
 const EXP: Record<string, string> = { fuel: "وقود", food: "إطعام", road: "طريق", repair: "تصليح", other: "أخرى" };
@@ -42,7 +43,7 @@ export default function Trips() {
       {loading ? <Loading /> : rows.length === 0 ? <Empty>لا توجد حسابات سائقين.</Empty> : (
         <div className="table-wrap"><table>
           <thead><tr><th>التاريخ</th><th>السائق</th><th>الشاحنة</th><th className="num">المسافة (كلم)</th><th className="num">سعر الكيلومتر</th>
-            <th className="num">مستحق المسافة</th><th className="num">سلفة الطريق</th><th className="num">المصاريف</th><th className="num">المتبقي من الطريق</th><th className="num">الصافي</th><th>الحالة</th></tr></thead>
+            <th className="num">مستحق المسافة</th><th className="num">سلفة الطريق</th><th className="num">المصاريف</th><th className="num">المتبقي من الطريق</th><th className="num">الصافي</th><th>الحالة</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" /></tr></thead>
           <tbody>{rows.map((t: any) => (
             <tr key={t.id} className="click" onClick={() => setOpen(t)}>
               <td className="ltr">{dmy(t.start_date)}</td><td>{t.driver_name}</td><td>{t.vehicle ?? "—"}</td>
@@ -51,6 +52,7 @@ export default function Trips() {
               <td className="num">{money(t.expenses)}</td><td className={`num ${t.road_left < 0 ? "neg" : ""}`}>{money(t.road_left)}</td>
               <td className="num"><b>{money(t.net_due)}</b></td>
               <td>{t.status === "done" ? <Badge tone="ok">منتهية</Badge> : <Badge tone="warn">جارية</Badge>}</td>
+              <td className="stamp-col no-print" onClick={(ev) => ev.stopPropagation()}><StampIcon table="trips" id={t.id} title={`حساب ${t.driver_name ?? "السائق"}`} /></td>
             </tr>))}
           </tbody>
         </table></div>
@@ -120,6 +122,7 @@ export function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: (
   }
   return (
     <Modal title={`رحلة ${t.driver_name} — ${dmy(t.start_date)}`} onClose={onClose} wide>
+      <div className="page-stamp no-print"><StampIcon table="trips" id={t.id} title={`حساب ${t.driver_name ?? "السائق"}`} /> <span className="muted small">من أنشأ هذا الحساب ومن عدّله</span></div>
       <div className="grid c4" style={{ marginBottom: 12 }}>
         <Stat label="المسافة المقطوعة (كلم)" value={int(t.km)} sub={`العداد: من ${t.km_start != null ? int(t.km_start) : "؟"} إلى ${t.km_end != null ? int(t.km_end) : "؟"}`} />
         <Stat label="مستحق المسافة" value={money(t.km_amount)} sub={`× ${t.km_rate}`} />
@@ -130,11 +133,11 @@ export function TripDetail({ trip, onClose, onChanged }: { trip: any; onClose: (
         <div className="alert info small">سطور إضافية من الملف: {t.adjustments.map((a: any, i: number) => <span key={i}>{i > 0 && " · "}{a.label}{a.amount !== null && <> (<span className="ltr">{money(a.amount)}</span>)</>}</span>)}</div>
       )}
       <table>
-        <thead><tr><th>المصروف</th><th>المكان / الملاحظة</th><th className="num">المبلغ</th></tr></thead>
+        <thead><tr><th>المصروف</th><th>المكان / الملاحظة</th><th className="num">المبلغ</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" /></tr></thead>
         <tbody>{(data ?? []).map((e: any) => (
-          <tr key={e.id}><td>{EXP[e.category]}</td><td>{[e.place, e.note].filter(Boolean).join(" — ")}</td><td className="num">{money(e.amount)}</td></tr>))}
+          <tr key={e.id}><td>{EXP[e.category]}</td><td>{[e.place, e.note].filter(Boolean).join(" — ")}</td><td className="num">{money(e.amount)}</td><td className="stamp-col no-print"><StampIcon table="trip_expenses" id={e.id} row={e} title={EXP[e.category]} /></td></tr>))}
         </tbody>
-        <tfoot><tr><td colSpan={2}>سلفة الطريق: <span className="ltr">{money(t.road_advance)}</span></td><td className="num">{money(t.expenses)}</td></tr></tfoot>
+        <tfoot><tr><td colSpan={2}>سلفة الطريق: <span className="ltr">{money(t.road_advance)}</span></td><td className="num">{money(t.expenses)}</td><td /></tr></tfoot>
       </table>
       {canEdit && (<>
         <div className="row" style={{ marginTop: 12 }}>
