@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session } from "@supabase/supabase-js";
 import { sb } from "./supabase";
 import { DEFAULT_SETTINGS, type Settings } from "./perms";
+import { LANG, saveLang, tf, tt } from "./i18n";
 
 export type Profile = {
   user_id: string;
@@ -50,6 +51,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(s);
     setLoadError(null);
     if (!s) { setProfile(null); setPerms(new Set()); setLoading(false); return; }
+    // the language chosen in the account follows the user to every device
+    const accLang = (s.user.user_metadata as any)?.lang;
+    if ((accLang === "fr" || accLang === "ar") && accLang !== LANG) { saveLang(accLang); window.location.reload(); return; }
     // open at once with what this device remembers for this user, then check with the server
     const key = `ts-boot-${s.user.id}`;
     let booted = false;
@@ -70,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(p); setPerms(new Set(list)); setSettings(st);
       try { if (p) localStorage.setItem(key, JSON.stringify({ profile: p, perms: list, settings: st })); else localStorage.removeItem(key); } catch { /* */ }
     } catch (e) {
-      if (!booted) setLoadError("تعذّر الاتصال بالخادم. تحقّق من الإنترنت ثم أعد المحاولة.");
+      if (!booted) setLoadError(tt("تعذّر الاتصال بالخادم. تحقّق من الإنترنت ثم أعد المحاولة."));
     }
     setLoading(false);
   }

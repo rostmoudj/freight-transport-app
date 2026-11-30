@@ -11,6 +11,7 @@ import { ClientPicker } from "../lib/ClientPicker";
 import { PriceBook, itemKey, type PriceRow } from "../lib/prices";
 import { parcelMessage, waLink } from "../lib/wa";
 import { Stamp, StampIcon } from "../lib/stamp";
+import { tf, tt } from "../lib/i18n";
 
 type Line = {
   id?: string; uid: string; line_no: number; client_id: string | null; client_name: string; phone: string;
@@ -105,7 +106,7 @@ export default function ManifestEdit() {
     lastPush.current = 0;
     version.current++;
     setSaveState("pending");
-    toast("تم التراجع عن آخر تعديل");
+    toast(tt("تم التراجع عن آخر تعديل"));
   }
 
   async function loadManifest(mid: string) {
@@ -238,13 +239,13 @@ export default function ManifestEdit() {
     saving.current = true;
     setSaveState("saving"); setErr(null);
     try {
-      if (!head.number) throw new Error("رقم الرحلة مطلوب");
+      if (!head.number) throw new Error(tt("رقم الرحلة مطلوب"));
       for (const l of filled) {
-        if (num(l.amount) < 0) throw new Error(`السطر ${l.client_name || ""}: المبلغ لا يمكن أن يكون سالبًا`);
-        if (num(l.paid_amount) > num(l.amount) && l.pay_mode !== "origin") throw new Error(`السطر ${l.client_name}: المدفوع أكبر من المبلغ`);
-        if (settings.client_phone_required && !l.phone.trim() && !l.client_id) throw new Error(`رقم هاتف الزبون الجديد «${l.client_name}» مطلوب`);
+        if (num(l.amount) < 0) throw new Error(tf("السطر {0}: المبلغ لا يمكن أن يكون سالبًا", l.client_name || ""));
+        if (num(l.paid_amount) > num(l.amount) && l.pay_mode !== "origin") throw new Error(tf("السطر {0}: المدفوع أكبر من المبلغ", l.client_name));
+        if (settings.client_phone_required && !l.phone.trim() && !l.client_id) throw new Error(tf("رقم هاتف الزبون الجديد «{0}» مطلوب", l.client_name));
       }
-      if (rate !== null && (rate < 0 || rate > 1)) throw new Error("نسبة العمولة غير صحيحة");
+      if (rate !== null && (rate < 0 || rate > 1)) throw new Error(tt("نسبة العمولة غير صحيحة"));
       const payload = {
         number: Number(head.number), manifest_date: head.manifest_date, from_depot: Number(head.from_depot), to_depot: Number(head.to_depot),
         vehicle_id: head.vehicle_id || null, driver_id: head.driver_id || null, kind: head.kind, status: head.status,
@@ -256,7 +257,7 @@ export default function ManifestEdit() {
         if (r.error && /duplicate key|unique/i.test(r.error.message)) {      // someone took this number meanwhile
           payload.number = await nextNumber(payload.from_depot);
           setHeadRaw((h: any) => ({ ...h, number: payload.number }));
-          toast(`الرقم كان مستعملًا، فأُعطيت الرحلة الرقم ${payload.number}`);
+          toast(tf("الرقم كان مستعملًا، فأُعطيت الرحلة الرقم {0}", payload.number));
           r = await sb.from("manifests").insert({ ...payload, created_by: profile?.user_id }).select("id").single();
         }
         mid = must(r).id as string;
@@ -389,7 +390,7 @@ export default function ManifestEdit() {
     setLinesRaw(draft.lines);
     setRemovedRaw((draft.removed ?? []).filter((x) => orig.current.has(x)));
     setDraft(null);
-    toast("استُرجعت التعديلات وستُحفظ الآن");
+    toast(tt("استُرجعت التعديلات وستُحفظ الآن"));
   }
   function dropDraft() { try { localStorage.removeItem(draftKey()); } catch { /* */ } setDraft(null); }
 
@@ -413,9 +414,9 @@ export default function ManifestEdit() {
   }, []);
 
   async function remove() {
-    if (!confirm("حذف الرحلة وجميع طرودها؟ تُحذف معها القيود التي أنشأها التطبيق على حسابات الزبائن.")) return;
+    if (!confirm(tt("حذف الرحلة وجميع طرودها؟ تُحذف معها القيود التي أنشأها التطبيق على حسابات الزبائن."))) return;
     if (!tripId) { nav("/manifests"); return; }
-    try { must(await sb.from("manifests").delete().eq("id", tripId)); version.current = savedVersion.current; toast("تم الحذف"); nav("/manifests"); }
+    try { must(await sb.from("manifests").delete().eq("id", tripId)); version.current = savedVersion.current; toast(tt("تم الحذف")); nav("/manifests"); }
     catch (e) { setErr((e as Error).message); }
   }
 
@@ -434,9 +435,9 @@ export default function ManifestEdit() {
   const toggleAt = (i: number, d: number) => (d === F ? toggleFrom(i) : toggleTo(i));
   const other = (l: Line) => (["unpaid", "unknown", "account", "free"].includes(l.pay_mode) ? (l.pay_mode === "unknown" ? "unpaid" : l.pay_mode) : "");
   const OtherSelect = ({ l, i }: { l: Line; i: number }) => (
-    <select className={`pay-other ${other(l) ? "on" : ""}`} aria-label="حالة أخرى للدفع" value={other(l)} disabled={ro}
+    <select className={`pay-other ${other(l) ? "on" : ""}`} aria-label={tt("حالة أخرى للدفع")} value={other(l)} disabled={ro}
       onChange={(e) => set(i, e.target.value ? { pay_mode: e.target.value, paid_amount: "" } : { pay_mode: "destination", paid_amount: "" })}>
-      <option value="">حالة أخرى…</option><option value="unpaid">دين</option><option value="account">على الحساب</option><option value="free">دون مبلغ</option>
+      <option value="">{tt("حالة أخرى…")}</option><option value="unpaid">{tt("دين")}</option><option value="account">{tt("على الحساب")}</option><option value="free">{tt("دون مبلغ")}</option>
     </select>);
   const st = {
     clients: filled.length,
@@ -451,7 +452,7 @@ export default function ManifestEdit() {
   function openPrint(kind: "receipts" | "road", only?: Line[]) {
     const list = only ?? filled;
     if (list.some((l) => !l.code)) {   // a line typed just now gets its code when it is saved
-      toast("لحظة… يجري حفظ الأسطر الجديدة لتحصل على رموزها، ثم أعد الطباعة.");
+      toast(tt("لحظة… يجري حفظ الأسطر الجديدة لتحصل على رموزها، ثم أعد الطباعة."));
       save();
       return;
     }
@@ -474,7 +475,7 @@ export default function ManifestEdit() {
   function allDelivered() {
     remember();
     setLinesRaw((ls) => ls.map((l) => (l.client_name.trim() || num(l.amount) ? { ...l, delivered: true } : l)));
-    toast("عُلِّمت كل السلع موزَّعة، ويمكنك التراجع");
+    toast(tt("عُلِّمت كل السلع موزَّعة، ويمكنك التراجع"));
   }
   /** usual price shown when the typed one is far from it */
   const usual = (l: Line) => {
@@ -490,23 +491,23 @@ export default function ManifestEdit() {
     const isNew = !!(l.client_name && !l.client_id);
     if (!isNew && !l.code && !l.id && !wa && !l.sug && u === null && !brief) return null;
     return (<>
-      {l.id && <StampIcon table="manifest_items" id={l.id} row={l} title={`طرد ${l.client_name}`} />}
-      {isNew && <small className="new-client">زبون جديد</small>}
-      {l.code && <button type="button" className="parcel-code" title="طباعة وصل هذا الزبون" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span>{Marks(l)}</button>}
+      {l.id && <StampIcon table="manifest_items" id={l.id} row={l} title={tf("طرد {0}", l.client_name)} />}
+      {isNew && <small className="new-client">{tt("زبون جديد")}</small>}
+      {l.code && <button type="button" className="parcel-code" title={tt("طباعة وصل هذا الزبون")} onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span>{Marks(l)}</button>}
       {wa}
-      {l.sug && <span className="bchip info"><Icon name="info" size="sm" /> المبلغ مقترح: {l.sug === "client" ? "سعر هذا الزبون" : "السعر المعتاد"}</span>}
-      {u !== null && <span className="bchip warn"><Icon name="alert" size="sm" /> المبلغ بعيد عن المعتاد <span className="ltr">{money(u)}</span></span>}
+      {l.sug && <span className="bchip info"><Icon name="info" size="sm" /> {tt("المبلغ مقترح:")} {l.sug === "client" ? tt("سعر هذا الزبون") : tt("السعر المعتاد")}</span>}
+      {u !== null && <span className="bchip warn"><Icon name="alert" size="sm" /> {tt("المبلغ بعيد عن المعتاد")} <span className="ltr">{money(u)}</span></span>}
       {brief}
     </>);
   };
   const AmountBox = ({ l, i, w, bare }: { l: Line; i: number; w?: number; bare?: boolean }) => {
     const u = usual(l);
     return (<>
-      <input className={`num amount ${l.sug ? "sug" : ""}`} inputMode="decimal" aria-label="المبلغ" placeholder="عند التوزيع" value={l.amount} disabled={ro}
-        title={l.sug ? "سعر مقترح من ذاكرة الأسعار — يمكنك تغييره" : undefined}
+      <input className={`num amount ${l.sug ? "sug" : ""}`} inputMode="decimal" aria-label={tt("المبلغ")} placeholder={tt("عند التوزيع")} value={l.amount} disabled={ro}
+        title={l.sug ? tt("سعر مقترح من ذاكرة الأسعار — يمكنك تغييره") : undefined}
         onChange={(e) => set(i, { amount: e.target.value })} style={w ? { width: w } : undefined} />
-      {!bare && l.sug && <small className="sug-hint"><Icon name="info" size="sm" /> {l.sug === "client" ? "سعر هذا الزبون" : "السعر المعتاد"}</small>}
-      {!bare && u !== null && <small className="price-warn"><Icon name="alert" size="sm" /> المعتاد <span className="ltr">{money(u)}</span></small>}
+      {!bare && l.sug && <small className="sug-hint"><Icon name="info" size="sm" /> {l.sug === "client" ? tt("سعر هذا الزبون") : tt("السعر المعتاد")}</small>}
+      {!bare && u !== null && <small className="price-warn"><Icon name="alert" size="sm" /> {tt("المعتاد")} <span className="ltr">{money(u)}</span></small>}
     </>);
   };
   /** chips under the client name: old debt, account balance, his last shipments («عاود») */
@@ -518,25 +519,25 @@ export default function ManifestEdit() {
     if (!b.debt && b.balance === null && !last.length) return null;
     return (
       <div className="brief no-print">
-        {b.debt > 0 && <span className="bchip bad" title={`${b.debt_lines} سلعة غير مدفوعة في رحلات أخرى`}><Icon name="clock" size="sm" /> دين سابق <span className="ltr">{money(b.debt)}</span></span>}
-        {b.balance !== null && <span className={`bchip ${Number(b.balance) > 0 ? "warn" : "ok"}`}><Icon name="wallet" size="sm" /> الحساب <span className="ltr">{money(b.balance)}</span></span>}
-        {!ro && !l.details && last[0]?.details && <button type="button" className="bchip again" onClick={() => again(last[0])}><Icon name="undo" size="sm" /> إعادة: {last[0].details}{Number(last[0].amount) ? <> · <span className="ltr">{money(last[0].amount)}</span></> : null}</button>}
-        {last.length > 0 && <button type="button" className="bchip" onClick={() => setOpenBrief(openBrief === l.uid ? null : l.uid)}><Icon name="list" size="sm" /> آخر الإرساليات</button>}
+        {b.debt > 0 && <span className="bchip bad" title={tf("{0} سلعة غير مدفوعة في رحلات أخرى", b.debt_lines)}><Icon name="clock" size="sm" /> {tt("دين سابق")} <span className="ltr">{money(b.debt)}</span></span>}
+        {b.balance !== null && <span className={`bchip ${Number(b.balance) > 0 ? "warn" : "ok"}`}><Icon name="wallet" size="sm" /> {tt("الحساب")} <span className="ltr">{money(b.balance)}</span></span>}
+        {!ro && !l.details && last[0]?.details && <button type="button" className="bchip again" onClick={() => again(last[0])}><Icon name="undo" size="sm" /> {tf("إعادة: {0}", last[0].details)}{Number(last[0].amount) ? <> · <span className="ltr">{money(last[0].amount)}</span></> : null}</button>}
+        {last.length > 0 && <button type="button" className="bchip" onClick={() => setOpenBrief(openBrief === l.uid ? null : l.uid)}><Icon name="list" size="sm" /> {tt("آخر الإرساليات")}</button>}
         {openBrief === l.uid && <div className="brief-pop">
           {last.map((x, k) => (
             <div key={k} className="brief-line">
               <div><b>{x.details || "—"}</b>{x.qty_text ? <> · {x.qty_text}</> : null}
-                <small>الرحلة <span className="ltr">{x.number}</span> · <span className="ltr">{dmy(x.manifest_date)}</span></small></div>
+                <small>{tt("الرحلة")} <span className="ltr">{x.number}</span> · <span className="ltr">{dmy(x.manifest_date)}</span></small></div>
               <span className="ltr">{Number(x.amount) ? money(x.amount) : "—"}</span>
-              {!ro && <button type="button" className="btn sm ghost" onClick={() => again(x)}><Icon name="undo" size="sm" /> إعادة</button>}
+              {!ro && <button type="button" className="btn sm ghost" onClick={() => again(x)}><Icon name="undo" size="sm" /> {tt("إعادة")}</button>}
             </div>))}
         </div>}
       </div>);
   };
   /** scan marks on the parcel chip */
   const Marks = (l: Line) => (<>
-    {l.loaded_at && <span className="mark-ok" title={`حُمِّل ${dmy(l.loaded_at.slice(0, 10))}`}><Icon name="truck" size="sm" /></span>}
-    {l.arrived_at && <span className="mark-ok" title={`وصل ${dmy(l.arrived_at.slice(0, 10))}`}><Icon name="pin" size="sm" /></span>}
+    {l.loaded_at && <span className="mark-ok" title={tf("حُمِّل {0}", dmy(l.loaded_at.slice(0, 10)))}><Icon name="truck" size="sm" /></span>}
+    {l.arrived_at && <span className="mark-ok" title={tf("وصل {0}", dmy(l.arrived_at.slice(0, 10)))}><Icon name="pin" size="sm" /></span>}
   </>);
   /** Enter goes to the next box (name → count → item → amount → phone → next line) */
   const enterNext = (e: React.KeyboardEvent<HTMLElement>) => {
@@ -552,138 +553,138 @@ export default function ManifestEdit() {
   const waOf = (l: Line) => waLink(l.phone, parcelMessage(
     { client: l.client_name, qty: l.qty_text, details: l.details, code: l.code, due: ["destination", "unpaid", "unknown"].includes(l.pay_mode) ? Math.max(num(l.amount) - num(l.paid_amount), 0) : 0 },
     { number: head.number, from: Number(head.from_depot), to: Number(head.to_depot) }, settings.company.name_ar));
-  const WaBtn = (l: Line) => { const u = l.client_name && l.phone ? waOf(l) : null; return u ? <a className="parcel-code wa" href={u} target="_blank" rel="noreferrer" title="إرسال رسالة واتساب للزبون"><Icon name="chat" size="sm" /> واتساب</a> : null; };
+  const WaBtn = (l: Line) => { const u = l.client_name && l.phone ? waOf(l) : null; return u ? <a className="parcel-code wa" href={u} target="_blank" rel="noreferrer" title={tt("إرسال رسالة واتساب للزبون")}><Icon name="chat" size="sm" /> {tt("واتساب")}</a> : null; };
   const ItemBox = ({ l, i, big }: { l: Line; i: number; big?: boolean }) => (
-    <ClientPicker clients={items} value={l.details} disabled={ro} big={big} ariaLabel="التفاصيل" placeholder="السلعة" className="item-input" keyOf={itemKey} segmented
+    <ClientPicker clients={items} value={l.details} disabled={ro} big={big} ariaLabel={tt("التفاصيل")} placeholder={tt("السلعة")} className="item-input" keyOf={itemKey} segmented
       onChange={(v) => set(i, { details: v })} newText={null}
-      sub={(c) => priceOf.get(c.id) ? <small>آخر سعر للوحدة: <span className="ltr">{money(priceOf.get(c.id)!)}</span></small> : null} />);
+      sub={(c) => priceOf.get(c.id) ? <small>{tt("آخر سعر للوحدة:")} <span className="ltr">{money(priceOf.get(c.id)!)}</span></small> : null} />);
   const delLine = (i: number, l: Line) => { remember(); if (l.id) setRemoved((r) => [...r, l.id!]); setLinesRaw((ls) => ls.filter((_, k) => k !== i)); };
 
   return (
     <Page
-      title={!tripId ? "رحلة جديدة" : `الرحلة رقم ${head.number}`}
+      title={!tripId ? tt("رحلة جديدة") : tf("الرحلة رقم {0}", head.number)}
       actions={<>
-        {tripId && <button className="btn ghost" onClick={() => openPrint("receipts")}><Icon name="print" size="sm" /> طباعة</button>}
-        {!isNew && can("manifests.delete") && <button className="btn ghost" onClick={remove}>حذف</button>}
-        {!ro && <button className="btn ghost" onClick={undo} disabled={undoCount === 0} title="تراجع (Ctrl+Z)"><Icon name="undo" size="sm" /> تراجع</button>}
+        {tripId && <button className="btn ghost" onClick={() => openPrint("receipts")}><Icon name="print" size="sm" /> {tt("طباعة")}</button>}
+        {!isNew && can("manifests.delete") && <button className="btn ghost" onClick={remove}>{tt("حذف")}</button>}
+        {!ro && <button className="btn ghost" onClick={undo} disabled={undoCount === 0} title={tt("تراجع (Ctrl+Z)")}><Icon name="undo" size="sm" /> {tt("تراجع")}</button>}
         {!ro && <SaveChip state={saveState} isNew={!tripId} onRetry={save} />}
       </>}
     >
       <div className="trip-head">
         <span className="trip-no ltr">{head.number || "—"}</span>
         <div>
-          <b>من {fromName} إلى {toName}</b>
-          <small>{truck ? <>الشاحنة <span className="ltr">{truck}</span> · </> : null}<span className="ltr">{dmy(head.manifest_date)}</span>
-            {head.kind === "public" && head.carrier_name ? ` · ناقل: ${head.carrier_name}` : ""}</small>
+          <b>{tf("من {0} إلى {1}", fromName, toName)}</b>
+          <small>{truck ? <>{tt("الشاحنة")} <span className="ltr">{truck}</span> · </> : null}<span className="ltr">{dmy(head.manifest_date)}</span>
+            {head.kind === "public" && head.carrier_name ? tf(" · ناقل: {0}", head.carrier_name) : ""}</small>
         </div>
       </div>
       <div className="print-only">
-        <h2 style={{ margin: 0 }}>Trans Speed · نقل البضائع حلوى</h2>
-        <p>الرحلة رقم <b className="ltr">{head.number}</b> — {dmy(head.manifest_date)} — من {fromName} إلى {toName}
+        <h2 style={{ margin: 0 }}>{tt("Trans Speed · نقل البضائع حلوى")}</h2>
+        <p>{tt("الرحلة رقم")} <b className="ltr">{head.number}</b> {tf("— {0} — من {1} إلى {2}", dmy(head.manifest_date), fromName, toName)}
           {truck && <> — <span className="ltr">{truck}</span></>}</p>
       </div>
       <ErrorBox msg={err} />
       {draft && !ro && <div className="alert warn no-print draft-bar">
-        <span>توجد تعديلات على هذه الرحلة لم تصل إلى الخادم ({new Date(draft.at).toLocaleString("fr-DZ", { hour12: false })}).</span>
-        <span className="row"><button className="btn sm" onClick={restoreDraft}>استرجاعها</button><button className="btn sm ghost" onClick={dropDraft}>تجاهلها</button></span>
+        <span>{tf("توجد تعديلات على هذه الرحلة لم تصل إلى الخادم ({0}).", new Date(draft.at).toLocaleString("fr-DZ", { hour12: false }))}</span>
+        <span className="row"><button className="btn sm" onClick={restoreDraft}>{tt("استرجاعها")}</button><button className="btn sm ghost" onClick={dropDraft}>{tt("تجاهلها")}</button></span>
       </div>}
-      {locked && <div className="alert warn no-print">هذه الرحلة مقفلة لأنها أقدم من {lockDays} يومًا. يمكن تعديلها لمن يملك صلاحية «تعديل الرحلات المقفلة».</div>}
+      {locked && <div className="alert warn no-print">{tf("هذه الرحلة مقفلة لأنها أقدم من {0} يومًا. يمكن تعديلها لمن يملك صلاحية «تعديل الرحلات المقفلة».", lockDays)}</div>}
 
       <div className="trip-stats no-print">
-        <Stat label="الزبائن" value={st.clients} icon="users" tone="violet" />
-        <Stat icon="check" label="وُزِّعت" value={<>{st.delivered} <small className="muted">من {st.clients}</small></>} tone={st.delivered === st.clients && st.clients ? "ok" : "warn"} />
-        <Stat label="المجموع" value={money(total)} icon="banknote" />
-        <Stat label="مدفوع في القرارة" value={money(stAt(1))} tone="info" icon="coins" />
-        <Stat label="مدفوع في الجزائر" value={money(stAt(2))} tone="orange" icon="coins" />
-        <Stat icon="clock" label="ديون الرحلة" value={money(st.debt)} tone={st.debt > 0 ? "bad" : "ok"} sub={st.account ? `على الحساب: ${money(st.account)}` : undefined} />
+        <Stat label={tt("الزبائن")} value={st.clients} icon="users" tone="violet" />
+        <Stat icon="check" label={tt("وُزِّعت")} value={<>{st.delivered} <small className="muted">{tf("من {0}", st.clients)}</small></>} tone={st.delivered === st.clients && st.clients ? "ok" : "warn"} />
+        <Stat label={tt("المجموع")} value={money(total)} icon="banknote" />
+        <Stat label={tt("مدفوع في القرارة")} value={money(stAt(1))} tone="info" icon="coins" />
+        <Stat label={tt("مدفوع في الجزائر")} value={money(stAt(2))} tone="orange" icon="coins" />
+        <Stat icon="clock" label={tt("ديون الرحلة")} value={money(st.debt)} tone={st.debt > 0 ? "bad" : "ok"} sub={st.account ? tf("على الحساب: {0}", money(st.account)) : undefined} />
       </div>
 
       {!isNew && <div className="toolbar no-print"><div className="seg">
-        <button className={tab === "lines" ? "on" : ""} onClick={() => setTab("lines")}>الزبائن والسلع</button>
-        <button className={tab === "driver" ? "on" : ""} onClick={() => setTab("driver")}>حساب السائق</button>
+        <button className={tab === "lines" ? "on" : ""} onClick={() => setTab("lines")}>{tt("الزبائن والسلع")}</button>
+        <button className={tab === "driver" ? "on" : ""} onClick={() => setTab("driver")}>{tt("حساب السائق")}</button>
       </div></div>}
 
       {tab === "driver" && !isNew ? <DriverTab manifestId={tripId!} head={head} drivers={drivers} /> : (<>
-      {!isNew && <div className="trip-stamp no-print"><Stamp row={head} />{tripId && <StampIcon table="manifests" id={tripId} row={head} title={`الرحلة ${head.number}`} />}</div>}
+      {!isNew && <div className="trip-stamp no-print"><Stamp row={head} />{tripId && <StampIcon table="manifests" id={tripId} row={head} title={tf("الرحلة {0}", head.number)} />}</div>}
       <details className="card no-print trip-info" open={isNew}>
-        <summary>معلومات الرحلة (الرقم، التاريخ، الاتجاه، الشاحنة، السائق)</summary>
+        <summary>{tt("معلومات الرحلة (الرقم، التاريخ، الاتجاه، الشاحنة، السائق)")}</summary>
         <fieldset disabled={ro} style={{ border: 0, padding: 0, margin: "10px 0 0" }}>
           <div className="form" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-            <Field label="رقم الرحلة"><input className="num" inputMode="numeric" value={head.number} onChange={(e) => { setHead({ ...head, number: e.target.value.replace(/\D/g, "") }); }} /></Field>
-            <Field label="التاريخ"><input type="date" value={head.manifest_date} onChange={(e) => { setHead({ ...head, manifest_date: e.target.value }); }} /></Field>
-            <Field label="الاتجاه">
+            <Field label={tt("رقم الرحلة")}><input className="num" inputMode="numeric" value={head.number} onChange={(e) => { setHead({ ...head, number: e.target.value.replace(/\D/g, "") }); }} /></Field>
+            <Field label={tt("التاريخ")}><input type="date" value={head.manifest_date} onChange={(e) => { setHead({ ...head, manifest_date: e.target.value }); }} /></Field>
+            <Field label={tt("الاتجاه")}>
               <select value={`${head.from_depot}-${head.to_depot}`} onChange={(e) => { const [f, t] = e.target.value.split("-"); setHead({ ...head, from_depot: Number(f), to_depot: Number(t) }); }}>
-                <option value="1-2">من القرارة إلى الجزائر</option><option value="2-1">من الجزائر إلى القرارة</option>
+                <option value="1-2">{tt("من القرارة إلى الجزائر")}</option><option value="2-1">{tt("من الجزائر إلى القرارة")}</option>
               </select>
             </Field>
-            <Field label="النوع">
+            <Field label={tt("النوع")}>
               <select value={head.kind} onChange={(e) => { setHead({ ...head, kind: e.target.value }); }}>
-                <option value="regular">شاحنة الشركة</option><option value="public">نقل عمومي (ناقل خارجي)</option><option value="course">رحلة خاصة</option>
+                <option value="regular">{tt("شاحنة الشركة")}</option><option value="public">{tt("نقل عمومي (ناقل خارجي)")}</option><option value="course">{tt("رحلة خاصة")}</option>
               </select>
             </Field>
             {head.kind === "public" ? (<>
-              <Field label="اسم الناقل"><input value={head.carrier_name} onChange={(e) => { setHead({ ...head, carrier_name: e.target.value }); }} /></Field>
-              <Field label="نسبة العمولة بالمئة" hint="مثال: 25"><input className="num" inputMode="decimal" value={head.commission_rate} onChange={(e) => { setHead({ ...head, commission_rate: e.target.value }); }} /></Field>
+              <Field label={tt("اسم الناقل")}><input value={head.carrier_name} onChange={(e) => { setHead({ ...head, carrier_name: e.target.value }); }} /></Field>
+              <Field label={tt("نسبة العمولة بالمئة")} hint={tt("مثال: 25")}><input className="num" inputMode="decimal" value={head.commission_rate} onChange={(e) => { setHead({ ...head, commission_rate: e.target.value }); }} /></Field>
             </>) : (<>
-              <Field label="الشاحنة">
+              <Field label={tt("الشاحنة")}>
                 <select value={head.vehicle_id} onChange={(e) => { setHead({ ...head, vehicle_id: e.target.value }); }}>
                   <option value="">—</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.code}</option>)}
                 </select>
               </Field>
-              <Field label="السائق">
+              <Field label={tt("السائق")}>
                 <select value={head.driver_id} onChange={(e) => { setHead({ ...head, driver_id: e.target.value }); }}>
                   <option value="">—</option>{drivers.map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
                 </select>
               </Field>
             </>)}
-            <Field label="حالة الرحلة">
+            <Field label={tt("حالة الرحلة")}>
               <select value={head.status} onChange={(e) => { setHead({ ...head, status: e.target.value }); }}>
-                <option value="open">قيد التحضير</option><option value="loaded">محمَّلة</option><option value="arrived">وصلت</option><option value="closed">مغلقة</option>
+                <option value="open">{tt("قيد التحضير")}</option><option value="loaded">{tt("محمَّلة")}</option><option value="arrived">{tt("وصلت")}</option><option value="closed">{tt("مغلقة")}</option>
               </select>
             </Field>
-            <Field label="ملاحظات"><input value={head.notes} onChange={(e) => { setHead({ ...head, notes: e.target.value }); }} /></Field>
+            <Field label={tt("ملاحظات")}><input value={head.notes} onChange={(e) => { setHead({ ...head, notes: e.target.value }); }} /></Field>
           </div>
         </fieldset>
       </details>
 
       {filled.length > 0 && <div className="toolbar no-print sheet-tools">
-        <button className="btn ghost sm" onClick={() => openPrint("receipts")}><Icon name="print" size="sm" /> إيصالات الزبائن</button>
-        <button className="btn ghost sm" onClick={() => openPrint("road")}><Icon name="route" size="sm" /> ورقة الطريق</button>
-        {!ro && st.delivered < st.clients && <button className="btn ghost sm" onClick={allDelivered}><Icon name="check" size="sm" /> تعليم الكل موزَّعًا</button>}
+        <button className="btn ghost sm" onClick={() => openPrint("receipts")}><Icon name="print" size="sm" /> {tt("إيصالات الزبائن")}</button>
+        <button className="btn ghost sm" onClick={() => openPrint("road")}><Icon name="route" size="sm" /> {tt("ورقة الطريق")}</button>
+        {!ro && st.delivered < st.clients && <button className="btn ghost sm" onClick={allDelivered}><Icon name="check" size="sm" /> {tt("تعليم الكل موزَّعًا")}</button>}
       </div>}
 
       {/* computer & tablet: the same columns as the paper sheet */}
       <div className="table-wrap lines-table keep sheet" onKeyDown={enterNext}>
         <table>
           <thead>
-            <tr><th>الرقم</th><th style={{ minWidth: 180 }}>الإسم</th><th>العدد</th><th style={{ minWidth: 150 }}>التفاصيل</th>
-              <th className="c">الدفع في القرارة</th><th className="c">الدفع في الجزائر</th><th className="c">التوزيع</th>
-              <th className="num">المبلغ</th><th>الهاتف</th><th className="no-print" /></tr>
+            <tr><th>{tt("الرقم")}</th><th style={{ minWidth: 180 }}>{tt("الإسم")}</th><th>{tt("العدد")}</th><th style={{ minWidth: 150 }}>{tt("التفاصيل")}</th>
+              <th className="c">{tt("الدفع في القرارة")}</th><th className="c">{tt("الدفع في الجزائر")}</th><th className="c">{tt("التوزيع")}</th>
+              <th className="num">{tt("المبلغ")}</th><th>{tt("الهاتف")}</th><th className="no-print" /></tr>
           </thead>
           <tbody>
             {lines.map((l, i) => { const extra = Extras(l, i); return (<Fragment key={l.uid}>
               <tr className={extra ? "has-extra" : ""}>
                 <td className="num muted">{i + 1}</td>
                 <td>
-                  <ClientPicker clients={clients} ariaLabel={`اسم الزبون، السطر ${i + 1}`} placeholder="اسم الزبون" value={l.client_name} disabled={ro} onChange={(v) => set(i, { client_name: v })} />
+                  <ClientPicker clients={clients} ariaLabel={tf("اسم الزبون، السطر {0}", i + 1)} placeholder={tt("اسم الزبون")} value={l.client_name} disabled={ro} onChange={(v) => set(i, { client_name: v })} />
                 </td>
-                <td><input aria-label="العدد" value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} style={{ width: 70 }} /></td>
+                <td><input aria-label={tt("العدد")} value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} style={{ width: 70 }} /></td>
                 <td>{ItemBox({ l, i })}</td>
                 {[1, 2].map((d) => (
                   <td key={d} className="c">
                     {d === T && other(l) ? <OtherSelect l={l} i={i} /> : <>
                       <button type="button" className={`pay-chip d${d} ${paidAt(l, d) ? "on" : partAt(l, d) ? "part" : ""}`} disabled={ro} onClick={() => toggleAt(i, d)}
-                        aria-pressed={paidAt(l, d)} aria-label={`مدفوع في ${DEPOTS[d]}`}>{paidAt(l, d) ? "مدفوع" : partAt(l, d) ? <span className="ltr">{money(l.paid_amount)}</span> : "—"}</button>
+                        aria-pressed={paidAt(l, d)} aria-label={tf("مدفوع في {0}", DEPOTS[d])}>{paidAt(l, d) ? tt("مدفوع") : partAt(l, d) ? <span className="ltr">{money(l.paid_amount)}</span> : "—"}</button>
                       {d === T && !paidFrom(l) && !paidTo(l) && !ro && <OtherSelect l={l} i={i} />}
                     </>}
                   </td>))}
                 <td className="c"><button type="button" className={`dlv-chip ${l.delivered ? "on" : ""}`} disabled={ro} onClick={() => set(i, { delivered: !l.delivered })}
-                  aria-pressed={l.delivered}>{l.delivered ? "وُزِّعت" : "لم تُوزَّع"}</button></td>
+                  aria-pressed={l.delivered}>{l.delivered ? tt("وُزِّعت") : tt("لم تُوزَّع")}</button></td>
                 <td className="amt-cell">{AmountBox({ l, i, w: 110, bare: true })}</td>
-                <td><input className="num" inputMode="tel" aria-label="الهاتف" value={phoneField(l.phone)} disabled={ro} onChange={(e) => set(i, { phone: phoneIn(e.target.value) })} style={{ width: 120 }} /></td>
+                <td><input className="num" inputMode="tel" aria-label={tt("الهاتف")} value={phoneField(l.phone)} disabled={ro} onChange={(e) => set(i, { phone: phoneIn(e.target.value) })} style={{ width: 120 }} /></td>
                 <td className="no-print">
                   {!ro && (l.client_name || l.amount) && (
-                    <button className="icon-btn" title="حذف السطر" aria-label="حذف السطر" onClick={() => delLine(i, l)}><Icon name="x" size="sm" /></button>
+                    <button className="icon-btn" title={tt("حذف السطر")} aria-label={tt("حذف السطر")} onClick={() => delLine(i, l)}><Icon name="x" size="sm" /></button>
                   )}
                 </td>
               </tr>
@@ -691,10 +692,10 @@ export default function ManifestEdit() {
             </Fragment>); })}
           </tbody>
           <tfoot>
-            <tr><td colSpan={4}>عدد الزبائن: {filled.length}</td>
+            <tr><td colSpan={4}>{tf("عدد الزبائن: {0}", filled.length)}</td>
               <td className="c"><span className="ltr">{money(stAt(1))}</span></td><td className="c"><span className="ltr">{money(stAt(2))}</span></td>
               <td className="c">{st.delivered}/{st.clients}</td><td className="num">{money(total)}</td>
-              <td colSpan={2}>{commission !== null && <>العمولة: <span className="ltr">{money(commission)}</span></>}</td></tr>
+              <td colSpan={2}>{commission !== null && <>{tt("العمولة:")} <span className="ltr">{money(commission)}</span></>}</td></tr>
           </tfoot>
         </table>
       </div>
@@ -705,24 +706,24 @@ export default function ManifestEdit() {
           <div key={l.uid} className={`line-card ${l.delivered ? "dlv" : ""}`}>
             <div className="lc-top">
               <span className="lc-no">{i + 1}</span>
-              <ClientPicker big clients={clients} ariaLabel="اسم الزبون" placeholder="اسم الزبون" value={l.client_name} disabled={ro} onChange={(v) => set(i, { client_name: v })} />
-              {!ro && (l.client_name || l.amount) && <button className="icon-btn" aria-label="حذف السطر" onClick={() => delLine(i, l)}><Icon name="x" size="sm" /></button>}
+              <ClientPicker big clients={clients} ariaLabel={tt("اسم الزبون")} placeholder={tt("اسم الزبون")} value={l.client_name} disabled={ro} onChange={(v) => set(i, { client_name: v })} />
+              {!ro && (l.client_name || l.amount) && <button className="icon-btn" aria-label={tt("حذف السطر")} onClick={() => delLine(i, l)}><Icon name="x" size="sm" /></button>}
             </div>
-            {l.client_name && !l.client_id && <small className="new-client">زبون جديد</small>}
-            {l.code && <button type="button" className="parcel-code" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span>{Marks(l)} · طباعة الوصل</button>}
+            {l.client_name && !l.client_id && <small className="new-client">{tt("زبون جديد")}</small>}
+            {l.code && <button type="button" className="parcel-code" onClick={() => openPrint("receipts", [l])}><Icon name="qr" size="sm" /><span className="ltr">{l.code}</span>{tf("{0} · طباعة الوصل", Marks(l))}</button>}
             {WaBtn(l)}
-            {l.id && <StampIcon table="manifest_items" id={l.id} row={l} title={`طرد ${l.client_name}`} />}
+            {l.id && <StampIcon table="manifest_items" id={l.id} row={l} title={tf("طرد {0}", l.client_name)} />}
             {BriefRow({ l, i })}
             <div className="lc-grid">
-              <label>العدد<input value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} /></label>
-              <label className="amt-cell">المبلغ{AmountBox({ l, i })}</label>
-              <label className="wide">التفاصيل{ItemBox({ l, i })}</label>
-              <label className="wide">الهاتف<input className="num" inputMode="tel" value={phoneField(l.phone)} disabled={ro} onChange={(e) => set(i, { phone: phoneIn(e.target.value) })} /></label>
+              <label>{tt("العدد")}<input value={l.qty_text} disabled={ro} onChange={(e) => set(i, { qty_text: e.target.value })} /></label>
+              <label className="amt-cell">{tf("المبلغ{0}", AmountBox({ l, i }))}</label>
+              <label className="wide">{tf("التفاصيل{0}", ItemBox({ l, i }))}</label>
+              <label className="wide">{tt("الهاتف")}<input className="num" inputMode="tel" value={phoneField(l.phone)} disabled={ro} onChange={(e) => set(i, { phone: phoneIn(e.target.value) })} /></label>
             </div>
             <div className="lc-actions">
-              {[1, 2].map((d) => <button key={d} type="button" className={`pay-chip d${d} ${paidAt(l, d) ? "on" : partAt(l, d) ? "part" : ""}`} disabled={ro} onClick={() => toggleAt(i, d)}>مدفوع في {DEPOTS[d]}</button>)}
+              {[1, 2].map((d) => <button key={d} type="button" className={`pay-chip d${d} ${paidAt(l, d) ? "on" : partAt(l, d) ? "part" : ""}`} disabled={ro} onClick={() => toggleAt(i, d)}>{tf("مدفوع في {0}", DEPOTS[d])}</button>)}
               <OtherSelect l={l} i={i} />
-              <button type="button" className={`dlv-chip ${l.delivered ? "on" : ""}`} disabled={ro} onClick={() => set(i, { delivered: !l.delivered })}>{l.delivered ? "وُزِّعت ✓" : "لم تُوزَّع"}</button>
+              <button type="button" className={`dlv-chip ${l.delivered ? "on" : ""}`} disabled={ro} onClick={() => set(i, { delivered: !l.delivered })}>{l.delivered ? tt("وُزِّعت ✓") : tt("لم تُوزَّع")}</button>
             </div>
           </div>
         ))}
@@ -744,19 +745,19 @@ function DriverTab({ manifestId, head, drivers }: { manifestId: string; head: an
   if (loading) return <Loading />;
   const rows = (data ?? []) as any[];
   return (
-    <Card title="حساب السائق في هذه الرحلة" extra={can("trips.create") && rows.length === 0 && <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> فتح حساب السائق</button>}>
+    <Card title={tt("حساب السائق في هذه الرحلة")} extra={can("trips.create") && rows.length === 0 && <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size="sm" /> {tt("فتح حساب السائق")}</button>}>
       <ErrorBox msg={error} />
-      {rows.length === 0 ? <Empty>لم يُفتح حساب للسائق في هذه الرحلة بعد.</Empty> : rows.map((t) => (
+      {rows.length === 0 ? <Empty>{tt("لم يُفتح حساب للسائق في هذه الرحلة بعد.")}</Empty> : rows.map((t) => (
         <div key={t.id} className="grid c4 click" onClick={() => setOpen(t)} style={{ marginBottom: 8 }}>
-          <Stat label="السائق" value={<span style={{ fontSize: 16 }}>{t.driver_name}</span>} sub={t.status === "done" ? "منتهية" : "جارية"} />
-          <Stat label="المسافة (كلم)" value={int(t.km)} />
-          <Stat label="المتبقي من سلفة الطريق" value={money(t.road_left)} tone={t.road_left < 0 ? "bad" : "ok"} />
-          <Stat label="الصافي للسائق" value={money(t.net_due)} tone="ok" sub="اضغط للتفاصيل" />
+          <Stat label={tt("السائق")} value={<span style={{ fontSize: 16 }}>{t.driver_name}</span>} sub={t.status === "done" ? tt("منتهية") : tt("جارية")} />
+          <Stat label={tt("المسافة (كلم)")} value={int(t.km)} />
+          <Stat label={tt("المتبقي من سلفة الطريق")} value={money(t.road_left)} tone={t.road_left < 0 ? "bad" : "ok"} />
+          <Stat label={tt("الصافي للسائق")} value={money(t.net_due)} tone="ok" sub={tt("اضغط للتفاصيل")} />
         </div>))}
       {open && <TripDetail trip={open} onClose={() => setOpen(null)} onChanged={reload} />}
       {adding && <TripForm drivers={drivers} manifestId={manifestId}
         preset={{ start_date: head.manifest_date, driver_id: head.driver_id, vehicle_id: head.vehicle_id,
-          route: `من ${DEPOTS[Number(head.from_depot)]} إلى ${DEPOTS[Number(head.to_depot)]}` }}
+          route: tf("من {0} إلى {1}", DEPOTS[Number(head.from_depot)], DEPOTS[Number(head.to_depot)]) }}
         onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
     </Card>
   );
@@ -764,11 +765,11 @@ function DriverTab({ manifestId, head, drivers }: { manifestId: string; head: an
 
 /** autosave status shown where the «save» button used to be */
 function SaveChip({ state, isNew, onRetry }: { state: string; isNew: boolean; onRetry: () => void }) {
-  if (state === "saving") return <span className="save-chip saving"><span className="spinner sm" /> جارٍ الحفظ…</span>;
-  if (state === "error") return <button className="save-chip error" onClick={onRetry}><Icon name="alert" size="sm" /> لم يُحفظ — إعادة المحاولة</button>;
-  if (state === "pending") return <span className="save-chip pending"><Icon name="cloud" size="sm" /> {isNew ? "يُحفظ بعد كتابة أول زبون" : "سيُحفظ تلقائيًا…"}</span>;
-  if (state === "saved") return <span className="save-chip saved"><Icon name="saved" size="sm" /> محفوظ</span>;
-  return <span className="save-chip saved"><Icon name="saved" size="sm" /> الحفظ تلقائي</span>;
+  if (state === "saving") return <span className="save-chip saving"><span className="spinner sm" /> {tt("جارٍ الحفظ…")}</span>;
+  if (state === "error") return <button className="save-chip error" onClick={onRetry}><Icon name="alert" size="sm" /> {tt("لم يُحفظ — إعادة المحاولة")}</button>;
+  if (state === "pending") return <span className="save-chip pending"><Icon name="cloud" size="sm" /> {isNew ? tt("يُحفظ بعد كتابة أول زبون") : tt("سيُحفظ تلقائيًا…")}</span>;
+  if (state === "saved") return <span className="save-chip saved"><Icon name="saved" size="sm" /> {tt("محفوظ")}</span>;
+  return <span className="save-chip saved"><Icon name="saved" size="sm" /> {tt("الحفظ تلقائي")}</span>;
 }
 
 /** choose what to print: receipts (A5 / ticket / sticker) or the road sheet */
@@ -781,13 +782,13 @@ function PrintDialog({ kind, lines, allCount, onClose, onPrint }: {
   const one = lines.length === 1 && allCount > 1;
   const list = scope === "waiting" ? lines.filter((l) => !l.delivered) : lines;
   const opts: { v: ReceiptFormat | "road"; t: string; d: string; ico: any }[] = [
-    { v: "a5", t: "وصل الزبون A5", d: FORMATS.a5 + " · عربي وفرنسي مع رمز QR", ico: "receipt" },
-    { v: "t80", t: "وصل حراري 80 مم", d: "للطابعة الحرارية الصغيرة", ico: "receipt" },
-    { v: "label", t: "ملصق على الطرد", d: "100×70 مم — الاسم والوجهة ورمز QR بخط كبير", ico: "qr" },
-    ...(one ? [] : [{ v: "road" as const, t: "ورقة الطريق", d: "A4 أفقية: كل الزبائن والمجاميع والتوقيعات", ico: "route" }]),
+    { v: "a5", t: tt("وصل الزبون A5"), d: FORMATS.a5 + tt(" · عربي وفرنسي مع رمز QR"), ico: "receipt" },
+    { v: "t80", t: tt("وصل حراري 80 مم"), d: tt("للطابعة الحرارية الصغيرة"), ico: "receipt" },
+    { v: "label", t: tt("ملصق على الطرد"), d: tt("100×70 مم — الاسم والوجهة ورمز QR بخط كبير"), ico: "qr" },
+    ...(one ? [] : [{ v: "road" as const, t: tt("ورقة الطريق"), d: tt("A4 أفقية: كل الزبائن والمجاميع والتوقيعات"), ico: "route" }]),
   ];
   return (
-    <Modal title={one ? `طباعة وصل ${lines[0].client_name}` : "الطباعة"} onClose={onClose}>
+    <Modal title={one ? tf("طباعة وصل {0}", lines[0].client_name) : tt("الطباعة")} onClose={onClose}>
       <div className="print-opts">
         {opts.map((o) => (
           <button key={o.v} type="button" className={`print-opt ${what === o.v ? "on" : ""}`} onClick={() => setWhat(o.v)}>
@@ -795,14 +796,14 @@ function PrintDialog({ kind, lines, allCount, onClose, onPrint }: {
           </button>))}
       </div>
       {!one && what !== "road" && <div className="seg" style={{ margin: "12px 0" }}>
-        <button className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>كل الزبائن ({lines.length})</button>
-        <button className={scope === "waiting" ? "on" : ""} onClick={() => setScope("waiting")}>التي لم تُوزَّع ({lines.filter((l) => !l.delivered).length})</button>
+        <button className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>{tf("كل الزبائن ({0})", lines.length)}</button>
+        <button className={scope === "waiting" ? "on" : ""} onClick={() => setScope("waiting")}>{tf("التي لم تُوزَّع ({0})", lines.filter((l) => !l.delivered).length)}</button>
       </div>}
-      <p className="muted small">لا توجد طابعة بعد؟ اختر في نافذة الطباعة «حفظ بصيغة PDF» وأرسل الملف أو اطبعه لاحقًا.</p>
+      <p className="muted small">{tt("لا توجد طابعة بعد؟ اختر في نافذة الطباعة «حفظ بصيغة PDF» وأرسل الملف أو اطبعه لاحقًا.")}</p>
       <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
-        <button className="btn ghost" onClick={onClose}>إلغاء</button>
+        <button className="btn ghost" onClick={onClose}>{tt("إلغاء")}</button>
         <button className="btn" disabled={busy || !list.length} onClick={async () => { setBusy(true); try { await onPrint(what, what === "road" ? lines : list); } catch (e) { toast((e as Error).message); } setBusy(false); }}>
-          {busy ? <span className="spinner sm" /> : <Icon name="print" size="sm" />} طباعة {what === "road" ? "" : `(${list.length})`}
+          {busy ? <span className="spinner sm" /> : <Icon name="print" size="sm" />} {tf("طباعة {0}", what === "road" ? "" : `(${list.length})`)}
         </button>
       </div>
     </Modal>

@@ -4,6 +4,7 @@ import { useAuth } from "../lib/auth";
 import { DEPOTS, dmy, money, monthRange, thisMonth } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Badge, Card, ErrorBox, Loading, Page, Stat, useAsync } from "../lib/ui";
+import { tf, tt } from "../lib/i18n";
 
 export default function Dashboard() {
   const { profile, can } = useAuth();
@@ -38,48 +39,48 @@ export default function Dashboard() {
 
   if (!ops)
     return (
-      <Page title={`مرحبًا ${profile?.full_name ?? ""}`}>
-        <Card><p>من صفحة «الرحلات» يمكنك الاطلاع على رحلاتك وتسجيل مصاريفها.</p><Link className="btn" to="/trips">رحلاتي</Link></Card>
+      <Page title={tf("مرحبًا {0}", profile?.full_name ?? "")}>
+        <Card><p>{tt("من صفحة «الرحلات» يمكنك الاطلاع على رحلاتك وتسجيل مصاريفها.")}</p><Link className="btn" to="/trips">{tt("رحلاتي")}</Link></Card>
       </Page>
     );
   if (loading) return <Loading />;
   if (!data) return <ErrorBox msg={error} />;
 
   return (
-    <Page title="الرئيسية">
+    <Page title={tt("الرئيسية")}>
       <ErrorBox msg={error} />
       <QuickActions />
       {data.boxes.length > 0 && (
         <div className="boxes" style={{ marginBottom: 14 }}>
           {data.boxes.map((b: any) => (
             <Link key={b.id} to={`/cash?box=${b.id}`} className={`box-card ${b.id === 2 ? "alg" : b.id === 3 ? "gen" : ""}`}>
-              <span><Icon name="wallet" size="sm" />{b.name_ar}</span><strong>{money(b.balance)}</strong>
+              <span><Icon name="wallet" size="sm" />{tt(b.name_ar)}</span><strong>{money(b.balance)}</strong>
             </Link>
           ))}
           {data.total && data.boxes.length === 3 && (
             <div className="box-card total">
-              <span><Icon name="wallet" size="sm" />الرصيد الكلي</span><strong>{money(data.total.grand_total)}</strong>
-              {Number(data.total.in_transit) > 0 && <small>منها <span className="ltr">{money(data.total.in_transit)}</span> في الطريق</small>}
+              <span><Icon name="wallet" size="sm" />{tt("الرصيد الكلي")}</span><strong>{money(data.total.grand_total)}</strong>
+              {Number(data.total.in_transit) > 0 && <small>{tt("منها")} <span className="ltr">{money(data.total.in_transit)}</span> {tt("في الطريق")}</small>}
             </div>
           )}
         </div>
       )}
       <div className="grid c3" style={{ marginBottom: 14 }}>
-        <Stat icon="truck" tone="warn" label="إيرادات النقل هذا الشهر" value={money(data.monthTotal)} sub={`عدد الرحلات: ${data.monthCount}`} />
-        <Stat icon="clock" label="الديون غير المحصلة" value={money(data.debt)} tone="bad" sub={`عدد الطرود: ${data.debtCount}`} />
-        <Stat icon="users" label="أكبر رصيد لزبون بالحساب" value={data.topClients[0] ? money(data.topClients[0].balance) : "—"} tone="warn"
+        <Stat icon="truck" tone="warn" label={tt("إيرادات النقل هذا الشهر")} value={money(data.monthTotal)} sub={tf("عدد الرحلات: {0}", data.monthCount)} />
+        <Stat icon="clock" label={tt("الديون غير المحصلة")} value={money(data.debt)} tone="bad" sub={tf("عدد الطرود: {0}", data.debtCount)} />
+        <Stat icon="users" label={tt("أكبر رصيد لزبون بالحساب")} value={data.topClients[0] ? money(data.topClients[0].balance) : "—"} tone="warn"
           sub={data.topClients[0]?.name} />
       </div>
       <div className="grid c2">
-        <Card title="آخر الرحلات" extra={<Link to="/manifests" className="small">عرض الكل</Link>}>
+        <Card title={tt("آخر الرحلات")} extra={<Link to="/manifests" className="small">{tt("عرض الكل")}</Link>}>
           <div className="table-wrap" style={{ boxShadow: "none" }}>
             <table>
-              <thead><tr><th>رقم</th><th>التاريخ</th><th>الاتجاه</th><th className="num">المجموع</th><th>غير مسلَّم</th></tr></thead>
+              <thead><tr><th>{tt("رقم")}</th><th>{tt("التاريخ")}</th><th>{tt("الاتجاه")}</th><th className="num">{tt("المجموع")}</th><th>{tt("غير مسلَّم")}</th></tr></thead>
               <tbody>
                 {data.recent.map((m: any) => (
                   <tr key={m.id} className="click" onClick={() => nav(`/manifests/${m.id}`)}>
                     <td><b className="ltr">{m.number}</b></td><td className="ltr">{dmy(m.manifest_date)}</td>
-                    <td>من {DEPOTS[m.from_depot]} إلى {DEPOTS[m.to_depot]}</td><td className="num">{money(m.total)}</td>
+                    <td>{tf("من {0} إلى {1}", DEPOTS[m.from_depot], DEPOTS[m.to_depot])}</td><td className="num">{money(m.total)}</td>
                     <td>{m.not_delivered > 0 ? <Badge tone="warn">{m.not_delivered}</Badge> : <Badge tone="ok">✓</Badge>}</td>
                   </tr>
                 ))}
@@ -87,7 +88,7 @@ export default function Dashboard() {
             </table>
           </div>
         </Card>
-        <Card title="أكبر أرصدة الزبائن بالحساب" extra={<Link to="/clients?account=1" className="small">عرض الكل</Link>}>
+        <Card title={tt("أكبر أرصدة الزبائن بالحساب")} extra={<Link to="/clients?account=1" className="small">{tt("عرض الكل")}</Link>}>
           <table>
             <tbody>
               {data.topClients.map((c: any) => (
@@ -107,11 +108,11 @@ export default function Dashboard() {
 function QuickActions() {
   const { can } = useAuth();
   const items: { to: string; t: string; d: string; ico: any; c: string; ok: boolean }[] = [
-    { to: "/manifests/new", t: "رحلة جديدة", d: "تسجيل طرود الزبائن", ico: "plus", c: "#e9a21a", ok: can("manifests.create") },
-    { to: "/scan", t: "مسح الطرود", d: "تحميل، وصول، تسليم", ico: "qr", c: "#0f766e", ok: can("parcels.scan") || can("manifests.edit") },
-    { to: "/deliver", t: "التسليم", d: "زبون جاء يأخذ طروده", ico: "hand", c: "#16a34a", ok: can("parcels.scan") || can("manifests.edit") },
-    { to: "/debts", t: "تحصيل دين", d: "زبون جاء يدفع", ico: "coins", c: "#e5484d", ok: can("debts.collect") },
-    { to: "/today", t: "ملخص اليوم", d: "الصناديق والطرود المنتظرة", ico: "sun", c: "#f59e0b", ok: can("cash.view") || can("manifests.view") },
+    { to: "/manifests/new", t: tt("رحلة جديدة"), d: tt("تسجيل طرود الزبائن"), ico: "plus", c: "#e9a21a", ok: can("manifests.create") },
+    { to: "/scan", t: tt("مسح الطرود"), d: tt("تحميل، وصول، تسليم"), ico: "qr", c: "#0f766e", ok: can("parcels.scan") || can("manifests.edit") },
+    { to: "/deliver", t: tt("التسليم"), d: tt("زبون جاء يأخذ طروده"), ico: "hand", c: "#16a34a", ok: can("parcels.scan") || can("manifests.edit") },
+    { to: "/debts", t: tt("تحصيل دين"), d: tt("زبون جاء يدفع"), ico: "coins", c: "#e5484d", ok: can("debts.collect") },
+    { to: "/today", t: tt("ملخص اليوم"), d: tt("الصناديق والطرود المنتظرة"), ico: "sun", c: "#f59e0b", ok: can("cash.view") || can("manifests.view") },
   ];
   const list = items.filter((x) => x.ok);
   if (!list.length) return null;

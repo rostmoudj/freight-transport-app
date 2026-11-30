@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { tf, tt } from "./i18n";
 
 // Public values (safe in the browser — access is controlled by Row Level Security)
 export const SUPABASE_URL = "https://fjafbsqmjjhubwsstfma.supabase.co";
@@ -23,7 +24,7 @@ export async function usersFn(body: Record<string, unknown>) {
     body: JSON.stringify(body),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error ?? "خطأ في الاتصال");
+  if (!r.ok) throw new Error(j.error ?? tt("خطأ في الاتصال"));
   return j;
 }
 
@@ -32,19 +33,19 @@ export async function usersFn(body: Record<string, unknown>) {
 export function tr(msg: string): string {
   const m = msg ?? "";
   if (/duplicate key|unique constraint/i.test(m)) {
-    if (/manifests_number/.test(m)) return "رقم القائمة هذا مستعمل مسبقًا في الاتجاه نفسه.";
-    if (/vehicles_code/.test(m)) return "هذه الشاحنة مسجّلة مسبقًا.";
-    if (/cash_counts/.test(m)) return "يوجد جرد لهذا الصندوق في اليوم نفسه.";
-    if (/profiles_phone/.test(m)) return "رقم الهاتف هذا مسجّل مسبقًا.";
-    return "هذه المعلومة موجودة مسبقًا (مكرّرة).";
+    if (/manifests_number/.test(m)) return tt("رقم القائمة هذا مستعمل مسبقًا في الاتجاه نفسه.");
+    if (/vehicles_code/.test(m)) return tt("هذه الشاحنة مسجّلة مسبقًا.");
+    if (/cash_counts/.test(m)) return tt("يوجد جرد لهذا الصندوق في اليوم نفسه.");
+    if (/profiles_phone/.test(m)) return tt("رقم الهاتف هذا مسجّل مسبقًا.");
+    return tt("هذه المعلومة موجودة مسبقًا (مكرّرة).");
   }
-  if (/row-level security|permission denied|not allowed/i.test(m)) return "ليست لديك صلاحية لإجراء هذه العملية.";
-  if (/violates foreign key/i.test(m)) return "تعذّر الحذف: توجد عمليات مرتبطة بهذا السطر.";
-  if (/violates check constraint/i.test(m)) return "قيمة غير مقبولة، يرجى مراجعة الخانات.";
-  if (/invalid input syntax for type (numeric|integer)/i.test(m)) return "يوجد رقم غير صحيح في إحدى الخانات.";
-  if (/invalid input syntax for type date|date\/time/i.test(m)) return "تاريخ غير صحيح.";
-  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "لا يوجد اتصال بالإنترنت، يرجى إعادة المحاولة.";
-  if (/JWT|token/i.test(m)) return "انتهت الجلسة، يرجى تسجيل الدخول من جديد.";
+  if (/row-level security|permission denied|not allowed/i.test(m)) return tt("ليست لديك صلاحية لإجراء هذه العملية.");
+  if (/violates foreign key/i.test(m)) return tt("تعذّر الحذف: توجد عمليات مرتبطة بهذا السطر.");
+  if (/violates check constraint/i.test(m)) return tt("قيمة غير مقبولة، يرجى مراجعة الخانات.");
+  if (/invalid input syntax for type (numeric|integer)/i.test(m)) return tt("يوجد رقم غير صحيح في إحدى الخانات.");
+  if (/invalid input syntax for type date|date\/time/i.test(m)) return tt("تاريخ غير صحيح.");
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return tt("لا يوجد اتصال بالإنترنت، يرجى إعادة المحاولة.");
+  if (/JWT|token/i.test(m)) return tt("انتهت الجلسة، يرجى تسجيل الدخول من جديد.");
   return m.replace(/-?\d{1,3}(?:,\d{3})*\.\d{2}\b/g, (x) => "\u2066" + x.replace(/,/g, "\u00a0").replace(".", ",") + "\u2069");
 }
 

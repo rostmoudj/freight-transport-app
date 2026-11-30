@@ -1,3 +1,5 @@
+
+import { isFr, tf, tt } from "./i18n";
 const nf = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const NB = "\u00a0"; // no-break space: a number never splits across two lines
@@ -33,41 +35,43 @@ export const today = () => {
 /** 2026-01-05 → 05/01/2026 */
 export const dmy = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
 
-export const DEPOTS: Record<number, string> = { 1: "القرارة", 2: "الجزائر" };
-export const route = (from: number, to: number) => `${DEPOTS[from] ?? "?"} ← ${DEPOTS[to] ?? "?"}`;
+export const DEPOTS: Record<number, string> = { 1: tt("القرارة"), 2: tt("الجزائر") };
+/** always Arabic: printed receipts and messages to clients */
+export const DEPOTS_AR: Record<number, string> = { 1: "القرارة", 2: "الجزائر" };
+export const route = (from: number, to: number) => `${DEPOTS[from] ?? "?"} ${isFr ? "→" : "←"} ${DEPOTS[to] ?? "?"}`;
 
 export const PAY_MODES: Record<string, { label: string; tone: string }> = {
-  origin: { label: "مدفوع عند الإرسال", tone: "ok" },
-  destination: { label: "يدفع عند الوصول", tone: "info" },
-  account: { label: "على الحساب", tone: "muted" },
-  unpaid: { label: "آجل (دين)", tone: "bad" },
-  free: { label: "دون مبلغ", tone: "muted" },
-  unknown: { label: "آجل (دين)", tone: "bad" },
+  origin: { label: tt("مدفوع عند الإرسال"), tone: "ok" },
+  destination: { label: tt("يدفع عند الوصول"), tone: "info" },
+  account: { label: tt("على الحساب"), tone: "muted" },
+  unpaid: { label: tt("آجل (دين)"), tone: "bad" },
+  free: { label: tt("دون مبلغ"), tone: "muted" },
+  unknown: { label: tt("آجل (دين)"), tone: "bad" },
 };
 
 export const ROLES: Record<string, string> = {
-  admin: "المدير العام",
-  manager: "مُسيِّر",
-  agent: "عون مخزن",
-  driver: "سائق",
-  viewer: "مشاهد",
+  admin: tt("المدير العام"),
+  manager: tt("مُسيِّر"),
+  agent: tt("عون مخزن"),
+  driver: tt("سائق"),
+  viewer: tt("مشاهد"),
 };
 
 export const CATEGORIES: Record<string, string> = {
-  transport: "أجرة النقل",
-  client_payment: "دفعة زبون",
-  transfer_in: "حوالة (إيداع)",
-  transfer_out: "حوالة (دفع)",
-  fuel: "وقود",
-  food: "إطعام",
-  road: "مصاريف الطريق",
-  wage: "أجرة",
-  advance: "سلفة",
-  rent: "كراء",
-  electricity: "كهرباء وماء",
-  purchase: "شراء",
-  repair: "تصليح",
-  other: "أخرى",
+  transport: tt("أجرة النقل"),
+  client_payment: tt("دفعة زبون"),
+  transfer_in: tt("حوالة (إيداع)"),
+  transfer_out: tt("حوالة (دفع)"),
+  fuel: tt("وقود"),
+  food: tt("إطعام"),
+  road: tt("مصاريف الطريق"),
+  wage: tt("أجرة"),
+  advance: tt("سلفة"),
+  rent: tt("كراء"),
+  electricity: tt("كهرباء وماء"),
+  purchase: tt("شراء"),
+  repair: tt("تصليح"),
+  other: tt("أخرى"),
 };
 
 export const norm = (s: string) =>

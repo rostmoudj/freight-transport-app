@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
 import { norm, phone } from "./fmt";
+import { isFr, tf, tt } from "./i18n";
 
 export type PickClient = { id: string; name: string; phone: string | null; norm_name: string | null; has_account: boolean };
 
@@ -64,7 +65,7 @@ export function ClientPicker({ value, onChange, clients, disabled, placeholder, 
     if (!r) return;
     const up = r.bottom + 320 > window.innerHeight && r.top > 320;
     const w = Math.min(Math.max(r.width, 300), window.innerWidth - 16);
-    setPos({ top: up ? r.top - 6 : r.bottom + 6, left: Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)), width: w, up });
+    setPos({ top: up ? r.top - 6 : r.bottom + 6, left: Math.max(8, Math.min(isFr ? r.left : r.right - w, window.innerWidth - w - 8)), width: w, up });
   };
   useLayoutEffect(() => { if (open) place(); }, [open, value]);
   useEffect(() => {
@@ -104,11 +105,11 @@ export function ClientPicker({ value, onChange, clients, disabled, placeholder, 
                 <b>{keyOf ? c.name : <Mark text={c.name} q={q} />}</b>
                 {sub ? sub(c) : c.phone && <small className="ltr">{phone(c.phone)}</small>}
               </span>
-              {c.has_account && <span className="ac-tag">بالحساب</span>}
+              {c.has_account && <span className="ac-tag">{tt("بالحساب")}</span>}
             </button>
           ))}
           {!exact && newText !== null && (
-            <div className="ac-new"><Icon name="userPlus" size="sm" /> {newText ? newText(value.trim()) : `زبون جديد: «${value.trim()}» — يُضاف عند الحفظ`}</div>
+            <div className="ac-new"><Icon name="userPlus" size="sm" /> {newText ? newText(value.trim()) : tf("زبون جديد: «{0}» — يُضاف عند الحفظ", value.trim())}</div>
           )}
         </div>, document.body)}
     </>

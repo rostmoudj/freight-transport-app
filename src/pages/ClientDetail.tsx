@@ -7,8 +7,9 @@ import { fetchAll, must, sb } from "../lib/supabase";
 import { attempt, Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
 import { Stamp, StampIcon } from "../lib/stamp";
 import { ClientForm } from "./Clients";
+import { tf, tt } from "../lib/i18n";
 
-const KINDS: Record<string, string> = { charge: "عليه", payment: "دفعة", adjustment: "تسوية", advance: "سلفة", purchase: "شراء منه" };
+const KINDS: Record<string, string> = { charge: tt("عليه"), payment: tt("دفعة"), adjustment: tt("تسوية"), advance: tt("سلفة"), purchase: tt("شراء منه") };
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -37,33 +38,33 @@ export default function ClientDetail() {
 
   return (
     <Page title={c.name} actions={<>
-      {can("ledger.payment") && <button className="btn green" onClick={() => setEntry("payment")}><Icon name="plus" size="sm" /> دفعة</button>}
-      {can("ledger.payment") && <button className="btn ghost" onClick={() => setEntry("charge")}><Icon name="plus" size="sm" /> قيد مدين</button>}
-      {can("clients.edit") && <button className="btn ghost" onClick={() => setEdit(true)}>تعديل</button>}
-      {can("clients.merge") && <button className="btn ghost" onClick={() => setMerge(true)}>دمج مع زبون آخر</button>}
-      <button className="btn ghost" onClick={() => window.print()} aria-label="طباعة" title="طباعة"><Icon name="print" size="sm" /></button>
+      {can("ledger.payment") && <button className="btn green" onClick={() => setEntry("payment")}><Icon name="plus" size="sm" /> {tt("دفعة")}</button>}
+      {can("ledger.payment") && <button className="btn ghost" onClick={() => setEntry("charge")}><Icon name="plus" size="sm" /> {tt("قيد مدين")}</button>}
+      {can("clients.edit") && <button className="btn ghost" onClick={() => setEdit(true)}>{tt("تعديل")}</button>}
+      {can("clients.merge") && <button className="btn ghost" onClick={() => setMerge(true)}>{tt("دمج مع زبون آخر")}</button>}
+      <button className="btn ghost" onClick={() => window.print()} aria-label={tt("طباعة")} title={tt("طباعة")}><Icon name="print" size="sm" /></button>
     </>}>
       <div className="page-stamp no-print"><Stamp row={c} /><StampIcon table="clients" id={c.id} row={c} title={c.name} /></div>
-      <div className="print-only"><h2>Trans Speed — كشف حساب: {c.name}</h2><p className="ltr">{dmy(today())}</p></div>
+      <div className="print-only"><h2>{tf("Trans Speed — كشف حساب: {0}", c.name)}</h2><p className="ltr">{dmy(today())}</p></div>
       <div className="grid c4" style={{ marginBottom: 14 }}>
-        <Stat icon="banknote" label="الرصيد الحالي" value={money(bal?.balance)} tone={Number(bal?.balance) > 0 ? "bad" : "ok"}
-          sub={Number(bal?.balance) > 0 ? "عليه" : Number(bal?.balance) < 0 ? "له" : "مسدد"} />
-        <Stat icon="calendar" tone="info" label="رصيد 2025" value={money(c.opening_balance)} />
-        <Stat icon="phone" tone="violet" label="الهاتف" value={<span className="ltr" style={{ fontSize: 17 }}>{phone(c.phone) || "—"}</span>} />
-        <Stat icon="box" tone="warn" label="عدد الطرود" value={items.length} />
+        <Stat icon="banknote" label={tt("الرصيد الحالي")} value={money(bal?.balance)} tone={Number(bal?.balance) > 0 ? "bad" : "ok"}
+          sub={Number(bal?.balance) > 0 ? tt("عليه") : Number(bal?.balance) < 0 ? tt("له") : tt("مسدد")} />
+        <Stat icon="calendar" tone="info" label={tt("رصيد 2025")} value={money(c.opening_balance)} />
+        <Stat icon="phone" tone="violet" label={tt("الهاتف")} value={<span className="ltr" style={{ fontSize: 17 }}>{phone(c.phone) || "—"}</span>} />
+        <Stat icon="box" tone="warn" label={tt("عدد الطرود")} value={items.length} />
       </div>
       <div className="toolbar no-print">
         <div className="seg">
-          <button className={tab === "ledger" ? "on" : ""} onClick={() => setTab("ledger")}>كشف الحساب</button>
-          <button className={tab === "items" ? "on" : ""} onClick={() => setTab("items")}>الطرود في الرحلات</button>
+          <button className={tab === "ledger" ? "on" : ""} onClick={() => setTab("ledger")}>{tt("كشف الحساب")}</button>
+          <button className={tab === "items" ? "on" : ""} onClick={() => setTab("items")}>{tt("الطرود في الرحلات")}</button>
         </div>
       </div>
       {tab === "ledger" ? (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>الكمية</th><th>رقم الوصل</th><th className="num">المبلغ</th><th className="num">الرصيد</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" />{canDel && <th className="no-print" />}</tr></thead>
+            <thead><tr><th>{tt("التاريخ")}</th><th>{tt("النوع")}</th><th>{tt("البيان")}</th><th>{tt("الكمية")}</th><th>{tt("رقم الوصل")}</th><th className="num">{tt("المبلغ")}</th><th className="num">{tt("الرصيد")}</th><th className="stamp-col no-print" aria-label={tt("الإنشاء والتعديل")} />{canDel && <th className="no-print" />}</tr></thead>
             <tbody>
-              <tr><td colSpan={5}><b>رصيد 2025</b></td><td className="num">{money(c.opening_balance)}</td><td className="num">{money(run)}</td><td className="no-print" />{canDel && <td className="no-print" />}</tr>
+              <tr><td colSpan={5}><b>{tt("رصيد 2025")}</b></td><td className="num">{money(c.opening_balance)}</td><td className="num">{money(run)}</td><td className="no-print" />{canDel && <td className="no-print" />}</tr>
               {led.map((l: any) => {
                 run += Number(l.amount);
                 return (
@@ -75,21 +76,21 @@ export default function ClientDetail() {
                     <td className="num"><b>{money(run)}</b></td>
                     <td className="stamp-col no-print"><StampIcon table="client_ledger" id={l.id} row={l} title={l.description || KINDS[l.kind]} /></td>
                     {canDel && <td className="no-print">
-                      <button className="icon-btn" title="حذف" aria-label="حذف العملية" onClick={async () => {
-                        if (!confirm("حذف هذه العملية؟ تُحذف معها حركة الصندوق المرتبطة بها إن وُجدت.")) return;
-                        if (await attempt(async () => must(await sb.from("client_ledger").delete().eq("id", l.id)), "تم الحذف ✓")) reload();
+                      <button className="icon-btn" title={tt("حذف")} aria-label={tt("حذف العملية")} onClick={async () => {
+                        if (!confirm(tt("حذف هذه العملية؟ تُحذف معها حركة الصندوق المرتبطة بها إن وُجدت."))) return;
+                        if (await attempt(async () => must(await sb.from("client_ledger").delete().eq("id", l.id)), tt("تم الحذف ✓"))) reload();
                       }}><Icon name="x" size="sm" /></button></td>}
                   </tr>
                 );
               })}
             </tbody>
-            <tfoot><tr><td colSpan={6}>الرصيد النهائي</td><td className="num">{money(run)}</td><td className="no-print" />{canDel && <td className="no-print" />}</tr></tfoot>
+            <tfoot><tr><td colSpan={6}>{tt("الرصيد النهائي")}</td><td className="num">{money(run)}</td><td className="no-print" />{canDel && <td className="no-print" />}</tr></tfoot>
           </table>
         </div>
       ) : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>الرحلة</th><th>التاريخ</th><th>العدد</th><th>التفاصيل</th><th className="num">المبلغ</th><th>الدفع</th><th>سُلِّم</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" /></tr></thead>
+            <thead><tr><th>{tt("الرحلة")}</th><th>{tt("التاريخ")}</th><th>{tt("العدد")}</th><th>{tt("التفاصيل")}</th><th className="num">{tt("المبلغ")}</th><th>{tt("الدفع")}</th><th>{tt("سُلِّم")}</th><th className="stamp-col no-print" aria-label={tt("الإنشاء والتعديل")} /></tr></thead>
             <tbody>
               {items.map((i: any) => (
                 <tr key={i.id} className="click" onClick={() => nav(`/manifests/${i.manifest_id}`)}>
@@ -97,7 +98,7 @@ export default function ClientDetail() {
                   <td>{i.qty_text}</td><td>{i.details}</td><td className="num">{money(i.amount)}</td>
                   <td><Badge tone={PAY_MODES[i.pay_mode]?.tone}>{PAY_MODES[i.pay_mode]?.label}</Badge></td>
                   <td>{i.delivered ? "✓" : "—"}</td>
-                  <td className="stamp-col no-print" onClick={(ev) => ev.stopPropagation()}><StampIcon table="manifest_items" id={i.id} row={i} title={`طرد ${i.details ?? ""}`} /></td>
+                  <td className="stamp-col no-print" onClick={(ev) => ev.stopPropagation()}><StampIcon table="manifest_items" id={i.id} row={i} title={tf("طرد {0}", i.details ?? "")} /></td>
                 </tr>
               ))}
             </tbody>
@@ -113,42 +114,42 @@ export default function ClientDetail() {
 
 function EntryForm({ clientId, kind, onClose, onSaved }: { clientId: string; kind: "payment" | "charge"; onClose: () => void; onSaved: () => void }) {
   const { profile, can } = useAuth();
-  const [f, setF] = useState({ date: today(), amount: "", desc: kind === "payment" ? "دفعة" : "", ref: "", qty: "", box: profile?.depot_id ?? 1, toBox: true });
+  const [f, setF] = useState({ date: today(), amount: "", desc: kind === "payment" ? tt("دفعة") : "", ref: "", qty: "", box: profile?.depot_id ?? 1, toBox: true });
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     try {
       const a = num(f.amount);
-      if (!a) throw new Error("المبلغ مطلوب");
+      if (!a) throw new Error(tt("المبلغ مطلوب"));
       must(await sb.rpc("client_entry", {
         p_client: clientId, p_kind: kind, p_date: f.date, p_amount: Math.abs(a), p_desc: f.desc, p_ref: f.ref, p_qty: f.qty,
         p_box: kind === "payment" && f.toBox ? Number(f.box) : null,
       }));
-      toast("تم التسجيل ✓"); onSaved();
+      toast(tt("تم التسجيل ✓")); onSaved();
     } catch (e) { setErr((e as Error).message); }
   }
   return (
-    <Modal title={kind === "payment" ? "تسجيل دفعة" : "قيد على الزبون"} onClose={onClose}>
+    <Modal title={kind === "payment" ? tt("تسجيل دفعة") : tt("قيد على الزبون")} onClose={onClose}>
       <ErrorBox msg={err} />
       <div className="form">
-        <Field label="التاريخ"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
-        <Field label="المبلغ"><input className="num" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} autoFocus /></Field>
-        <Field label="البيان"><input value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></Field>
-        <Field label="رقم الوصل"><input className="num" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} /></Field>
-        {kind === "charge" && <Field label="الكمية"><input value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></Field>}
+        <Field label={tt("التاريخ")}><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+        <Field label={tt("المبلغ")}><input className="num" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} autoFocus /></Field>
+        <Field label={tt("البيان")}><input value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></Field>
+        <Field label={tt("رقم الوصل")}><input className="num" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} /></Field>
+        {kind === "charge" && <Field label={tt("الكمية")}><input value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></Field>}
         {kind === "payment" && (<>
-          <Field label="يُضاف إلى الصندوق">
+          <Field label={tt("يُضاف إلى الصندوق")}>
             <select value={f.toBox ? "1" : "0"} onChange={(e) => setF({ ...f, toBox: e.target.value === "1" })}>
-              <option value="1">نعم</option><option value="0">لا (تسوية دون نقد)</option>
+              <option value="1">{tt("نعم")}</option><option value="0">{tt("لا (تسوية دون نقد)")}</option>
             </select>
           </Field>
-          {f.toBox && <Field label="الصندوق">
+          {f.toBox && <Field label={tt("الصندوق")}>
             <select value={f.box} onChange={(e) => setF({ ...f, box: Number(e.target.value) })} disabled={!can("cash.all_boxes") && !!profile?.depot_id}>
-              <option value={1}>صندوق القرارة</option><option value={2}>صندوق الجزائر</option><option value={3}>الصندوق العام</option>
+              <option value={1}>{tt("صندوق القرارة")}</option><option value={2}>{tt("صندوق الجزائر")}</option><option value={3}>{tt("الصندوق العام")}</option>
             </select>
           </Field>}
         </>)}
       </div>
-      <div className="row" style={{ marginTop: 14 }}><Btn onClick={save}>حفظ</Btn></div>
+      <div className="row" style={{ marginTop: 14 }}><Btn onClick={save}>{tt("حفظ")}</Btn></div>
     </Modal>
   );
 }
@@ -168,26 +169,26 @@ function MergeForm({ client, onClose, onDone }: { client: any; onClose: () => vo
     setList(r.data ?? []);
   }
   async function doMerge(to: any) {
-    if (!confirm(`ستُنقل جميع طرود وحسابات «${client.name}» إلى «${to.name}» ثم يُحذف «${client.name}». هل تريد المتابعة؟`)) return;
+    if (!confirm(tf("ستُنقل جميع طرود وحسابات «{0}» إلى «{1}» ثم يُحذف «{2}». هل تريد المتابعة؟", client.name, to.name, client.name))) return;
     try {
       must(await sb.rpc("merge_clients", { p_from: client.id, p_to: to.id }));
-      toast("تم الدمج ✓"); onDone(to.id);
+      toast(tt("تم الدمج ✓")); onDone(to.id);
     } catch (e) { setErr((e as Error).message); }
   }
   return (
-    <Modal title={`دمج «${client.name}» مع…`} onClose={onClose}>
-      <p className="muted small">يُستخدم عندما يُكتب اسم الزبون نفسه بأكثر من طريقة (مثلًا: ويرو محمد / ويروا محمد).</p>
+    <Modal title={tf("دمج «{0}» مع…", client.name)} onClose={onClose}>
+      <p className="muted small">{tt("يُستخدم عندما يُكتب اسم الزبون نفسه بأكثر من طريقة (مثلًا: ويرو محمد / ويروا محمد).")}</p>
       <ErrorBox msg={err} />
-      <input placeholder="اكتب حرفين أو أكثر من اسم الزبون الصحيح…" value={q} onChange={(e) => search(e.target.value)} autoFocus />
+      <input placeholder={tt("اكتب حرفين أو أكثر من اسم الزبون الصحيح…")} value={q} onChange={(e) => search(e.target.value)} autoFocus />
       {list.length > 0 && <div className="ac-inline">
         {list.map((c) => (
           <button type="button" key={c.id} className="ac-item" onClick={() => doMerge(c)}>
             <span className="ac-av">{c.name.trim().slice(0, 1)}</span>
             <span className="ac-main"><b>{c.name}</b>{c.phone && <small className="ltr">{phone(c.phone)}</small>}</span>
-            <span className="ac-tag"><Icon name="merge" size="sm" /> دمج</span>
+            <span className="ac-tag"><Icon name="merge" size="sm" /> {tt("دمج")}</span>
           </button>))}
       </div>}
-      {q.length >= 2 && list.length === 0 && <Empty icon="search">لا يوجد زبون بهذا الاسم.</Empty>}
+      {q.length >= 2 && list.length === 0 && <Empty icon="search">{tt("لا يوجد زبون بهذا الاسم.")}</Empty>}
     </Modal>
   );
 }

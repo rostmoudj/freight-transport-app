@@ -6,6 +6,7 @@ import { DEPOTS, PAY_MODES, dmy, money, norm, num, phone, today } from "../lib/f
 import { fetchAll, must, sb } from "../lib/supabase";
 import { StampIcon } from "../lib/stamp";
 import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync, useSaved } from "../lib/ui";
+import { tf, tt } from "../lib/i18n";
 
 export default function Debts() {
   const nav = useNavigate();
@@ -41,65 +42,65 @@ export default function Debts() {
   }, {})).sort((a: any, b: any) => b.total - a.total) as any[];
 
   return (
-    <Page title="الديون" actions={<button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /> طباعة</button>}>
+    <Page title={tt("الديون")} actions={<button className="btn ghost" onClick={() => window.print()}><Icon name="print" size="sm" /> {tt("طباعة")}</button>}>
       <div className="grid c3" style={{ marginBottom: 14 }}>
-        <Stat label="طرود آجلة الدفع (ديون)" value={money(unpaid)} tone="bad" icon="clock" />
-        <Stat label="تُدفع عند الوصول — لم تُحصَّل" value={money(dest)} tone="warn" icon="truck" />
-        <Stat label="المجموع" value={money(unpaid + dest)} icon="banknote" />
+        <Stat label={tt("طرود آجلة الدفع (ديون)")} value={money(unpaid)} tone="bad" icon="clock" />
+        <Stat label={tt("تُدفع عند الوصول — لم تُحصَّل")} value={money(dest)} tone="warn" icon="truck" />
+        <Stat label={tt("المجموع")} value={money(unpaid + dest)} icon="banknote" />
       </div>
       <div className="toolbar">
         <div className="seg">
-          <button className={view === "clients" ? "on" : ""} onClick={() => setView("clients")}>حسب الزبون</button>
-          <button className={view === "lines" ? "on" : ""} onClick={() => setView("lines")}>حسب الطرد</button>
+          <button className={view === "clients" ? "on" : ""} onClick={() => setView("clients")}>{tt("حسب الزبون")}</button>
+          <button className={view === "lines" ? "on" : ""} onClick={() => setView("lines")}>{tt("حسب الطرد")}</button>
         </div>
         <div className="seg">
-          {([["all", "الكل"], ["unpaid", "آجل"], ["destination", "عند الوصول"]] as const).map(([k, l]) =>
+          {([["all", tt("الكل")], ["unpaid", tt("آجل")], ["destination", tt("عند الوصول")]] as const).map(([k, l]) =>
             <button key={k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}>{l}</button>)}
         </div>
-        <input placeholder="بحث بالاسم أو رقم الرحلة…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input placeholder={tt("بحث بالاسم أو رقم الرحلة…")} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty icon="check">لا توجد ديون.</Empty> : view === "clients" ? (
+      {loading ? <Loading /> : rows.length === 0 ? <Empty icon="check">{tt("لا توجد ديون.")}</Empty> : view === "clients" ? (
         <div className="table-wrap"><table>
-          <thead><tr><th>الزبون</th><th>الهاتف</th><th className="num">عدد الطرود</th><th>الرحلات</th><th>أقدم دين</th><th className="num">مجموع الدين</th>{canCollect && <th className="no-print" />}</tr></thead>
+          <thead><tr><th>{tt("الزبون")}</th><th>{tt("الهاتف")}</th><th className="num">{tt("عدد الطرود")}</th><th>{tt("الرحلات")}</th><th>{tt("أقدم دين")}</th><th className="num">{tt("مجموع الدين")}</th>{canCollect && <th className="no-print" />}</tr></thead>
           <tbody>{groups.slice(0, limit).map((g: any) => (
             <tr key={g.key} className={overdue(g.oldest) ? "late" : ""}>
               <td>{g.client_id ? <b className="click" onClick={() => nav(`/clients/${g.client_id}`)}>{g.name}</b> : <b>{g.name}</b>}</td>
               <td className="ltr">{phone(g.phone)}</td><td className="num">{g.lines}</td>
-              <td className="small">{[...g.trips.values()].slice(0, 6).map((t: any) => t.number).join("، ")}{g.trips.size > 6 ? "…" : ""}</td>
+              <td className="small">{[...g.trips.values()].slice(0, 6).map((t: any) => t.number).join(tt("، "))}{g.trips.size > 6 ? "…" : ""}</td>
               <td className="ltr">{dmy(g.oldest)}</td>
               <td className="num neg"><b>{money(g.total)}</b></td>
-              {canCollect && <td className="no-print">{g.client_id && <button className="btn sm green" onClick={() => setPayClient(g)}>تسديد</button>}</td>}
+              {canCollect && <td className="no-print">{g.client_id && <button className="btn sm green" onClick={() => setPayClient(g)}>{tt("تسديد")}</button>}</td>}
             </tr>))}</tbody>
-          <tfoot><tr><td colSpan={5}>عدد الزبائن: {groups.length}</td><td className="num">{money(sum)}</td>{canCollect && <td />}</tr></tfoot>
+          <tfoot><tr><td colSpan={5}>{tf("عدد الزبائن: {0}", groups.length)}</td><td className="num">{money(sum)}</td>{canCollect && <td />}</tr></tfoot>
         </table>
         {groups.length > limit && <div className="row" style={{ padding: 10, justifyContent: "center" }}>
-          <button className="btn ghost" onClick={() => setLimit(limit + 500)}>عرض المزيد</button></div>}
+          <button className="btn ghost" onClick={() => setLimit(limit + 500)}>{tt("عرض المزيد")}</button></div>}
         </div>
       ) : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>الرحلة</th><th>التاريخ</th><th>الاتجاه</th><th>الاسم</th><th>العدد</th><th>التفاصيل</th>
-              <th>النوع</th><th className="num">المبلغ</th><th className="num">المتبقي</th><th>الهاتف</th><th className="stamp-col no-print" aria-label="الإنشاء والتعديل" />{canCollect && <th className="no-print" />}</tr></thead>
+            <thead><tr><th>{tt("الرحلة")}</th><th>{tt("التاريخ")}</th><th>{tt("الاتجاه")}</th><th>{tt("الاسم")}</th><th>{tt("العدد")}</th><th>{tt("التفاصيل")}</th>
+              <th>{tt("النوع")}</th><th className="num">{tt("المبلغ")}</th><th className="num">{tt("المتبقي")}</th><th>{tt("الهاتف")}</th><th className="stamp-col no-print" aria-label={tt("الإنشاء والتعديل")} />{canCollect && <th className="no-print" />}</tr></thead>
             <tbody>
               {rows.slice(0, limit).map((r: any) => (
                 <tr key={r.id} className={overdue(r.manifest_date) ? "late" : ""}>
                   <td className="ltr click" onClick={() => nav(`/manifests/${r.manifest_id ?? ""}`)}>{r.number}/{r.line_no}</td>
-                  <td className="ltr">{dmy(r.manifest_date)}</td><td>من {DEPOTS[r.from_depot]} إلى {DEPOTS[r.to_depot]}</td>
+                  <td className="ltr">{dmy(r.manifest_date)}</td><td>{tf("من {0} إلى {1}", DEPOTS[r.from_depot], DEPOTS[r.to_depot])}</td>
                   <td><b>{r.client_name}</b>{r.pay_note && <div className="small muted">{r.pay_note}</div>}</td>
                   <td>{r.qty_text}</td><td>{r.details}</td>
                   <td><Badge tone={PAY_MODES[r.pay_mode]?.tone}>{PAY_MODES[r.pay_mode]?.label}</Badge></td>
                   <td className="num">{money(r.amount)}</td><td className="num neg"><b>{money(r.remaining)}</b></td>
                   <td className="ltr">{phone(r.phone)}</td>
-                  <td className="stamp-col no-print"><StampIcon table="manifest_items" id={r.id} title={`طرد ${r.client_name}`} /></td>
-                  {canCollect && <td className="no-print"><button className="btn sm green" onClick={() => setPaying(r)}>تحصيل</button></td>}
+                  <td className="stamp-col no-print"><StampIcon table="manifest_items" id={r.id} title={tf("طرد {0}", r.client_name)} /></td>
+                  {canCollect && <td className="no-print"><button className="btn sm green" onClick={() => setPaying(r)}>{tt("تحصيل")}</button></td>}
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={8}>عدد الطرود: {rows.length}</td><td className="num">{money(sum)}</td><td colSpan={canCollect ? 3 : 2} /></tr></tfoot>
+            <tfoot><tr><td colSpan={8}>{tf("عدد الطرود: {0}", rows.length)}</td><td className="num">{money(sum)}</td><td colSpan={canCollect ? 3 : 2} /></tr></tfoot>
           </table>
           {rows.length > limit && <div className="row" style={{ padding: 10, justifyContent: "center" }}>
-            <button className="btn ghost" onClick={() => setLimit(limit + 500)}>عرض المزيد ({rows.length - limit} متبقية)</button></div>}
+            <button className="btn ghost" onClick={() => setLimit(limit + 500)}>{tf("عرض المزيد ({0} متبقية)", rows.length - limit)}</button></div>}
         </div>
       )}
       {payClient && <ClientPayForm g={payClient} onClose={() => setPayClient(null)} onSaved={() => { setPayClient(null); reload(); }} />}
@@ -118,26 +119,26 @@ function PayForm({ item, onClose, onSaved }: { item: any; onClose: () => void; o
   async function save() {
     try {
       const a = num(amount);
-      if (a <= 0) throw new Error("المبلغ غير صحيح");
-      if (a > Number(item.remaining) + 0.001) throw new Error(`المبلغ أكبر من المتبقي (${money(item.remaining)})`);
+      if (a <= 0) throw new Error(tt("المبلغ غير صحيح"));
+      if (a > Number(item.remaining) + 0.001) throw new Error(tf("المبلغ أكبر من المتبقي ({0})", money(item.remaining)));
       must(await sb.rpc("collect_item", { p_item: item.id, p_amount: a, p_box: box, p_date: date }));
-      toast("تم التحصيل ✓"); onSaved();
+      toast(tt("تم التحصيل ✓")); onSaved();
     } catch (e) { setErr((e as Error).message); }
   }
   return (
-    <Modal title={`تحصيل: ${item.client_name}`} onClose={onClose}>
+    <Modal title={tf("تحصيل: {0}", item.client_name)} onClose={onClose}>
       <ErrorBox msg={err} />
-      <p className="muted">الرحلة <span className="ltr">{item.number}/{item.line_no}</span> — المتبقي <b className="ltr">{money(item.remaining)}</b></p>
+      <p className="muted">{tt("الرحلة")} <span className="ltr">{item.number}/{item.line_no}</span> {tt("— المتبقي")} <b className="ltr">{money(item.remaining)}</b></p>
       <div className="form">
-        <Field label="المبلغ المحصَّل"><input className="num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus /></Field>
-        <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label="يُضاف إلى صندوق">
+        <Field label={tt("المبلغ المحصَّل")}><input className="num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus /></Field>
+        <Field label={tt("التاريخ")}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label={tt("يُضاف إلى صندوق")}>
           <select value={box} onChange={(e) => setBox(Number(e.target.value))} disabled={!allBoxes && !!profile?.depot_id}>
-            <option value={1}>صندوق القرارة</option><option value={2}>صندوق الجزائر</option><option value={3}>الصندوق العام</option>
+            <option value={1}>{tt("صندوق القرارة")}</option><option value={2}>{tt("صندوق الجزائر")}</option><option value={3}>{tt("الصندوق العام")}</option>
           </select>
         </Field>
       </div>
-      <div className="row" style={{ marginTop: 14 }}><Btn className="btn green" onClick={save}>تأكيد التحصيل</Btn></div>
+      <div className="row" style={{ marginTop: 14 }}><Btn className="btn green" onClick={save}>{tt("تأكيد التحصيل")}</Btn></div>
     </Modal>
   );
 }
@@ -155,31 +156,31 @@ function ClientPayForm({ g, onClose, onSaved }: { g: any; onClose: () => void; o
   async function save() {
     try {
       const a = num(amount);
-      if (a <= 0) throw new Error("المبلغ غير صحيح");
-      if (a > owed + 0.001) throw new Error(`المبلغ أكبر من الدين (${money(owed)})`);
+      if (a <= 0) throw new Error(tt("المبلغ غير صحيح"));
+      if (a > owed + 0.001) throw new Error(tf("المبلغ أكبر من الدين ({0})", money(owed)));
       must(await sb.rpc("pay_client_debt", { p_client: g.client_id, p_amount: a, p_box: box, p_date: date, p_manifest: scope || null }));
-      toast("سُجِّل التسديد ✓"); onSaved();
+      toast(tt("سُجِّل التسديد ✓")); onSaved();
     } catch (e) { setErr((e as Error).message); }
   }
   return (
-    <Modal title={`تسديد دين: ${g.name}`} onClose={onClose}>
+    <Modal title={tf("تسديد دين: {0}", g.name)} onClose={onClose}>
       <ErrorBox msg={err} />
       <div className="form">
-        <Field label="يُسدَّد">
+        <Field label={tt("يُسدَّد")}>
           <select value={scope} onChange={(e) => { setScope(e.target.value); const t = trips.find((x: any) => x.id === e.target.value); setAmount(String(t ? t.total : g.total)); }}>
-            <option value="">كل الديون (الأقدم أولًا) — {money(g.total)}</option>
-            {trips.map((t: any) => <option key={t.id} value={t.id}>الرحلة {t.number} ({dmy(t.date)}) — {money(t.total)}</option>)}
+            <option value="">{tf("كل الديون (الأقدم أولًا) — {0}", money(g.total))}</option>
+            {trips.map((t: any) => <option key={t.id} value={t.id}>{tf("الرحلة {0} ({1}) — {2}", t.number, dmy(t.date), money(t.total))}</option>)}
           </select>
         </Field>
-        <Field label="المبلغ المدفوع" hint="يمكن دفع جزء من الدين"><input className="num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
-        <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label="يُضاف إلى صندوق">
+        <Field label={tt("المبلغ المدفوع")} hint={tt("يمكن دفع جزء من الدين")}><input className="num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label={tt("التاريخ")}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label={tt("يُضاف إلى صندوق")}>
           <select value={box} onChange={(e) => setBox(Number(e.target.value))} disabled={!can("cash.all_boxes") && !!profile?.depot_id}>
-            <option value={1}>صندوق القرارة</option><option value={2}>صندوق الجزائر</option><option value={3}>الصندوق العام</option>
+            <option value={1}>{tt("صندوق القرارة")}</option><option value={2}>{tt("صندوق الجزائر")}</option><option value={3}>{tt("الصندوق العام")}</option>
           </select>
         </Field>
       </div>
-      <div className="row" style={{ marginTop: 14 }}><Btn className="btn green" onClick={save}>تأكيد التسديد</Btn></div>
+      <div className="row" style={{ marginTop: 14 }}><Btn className="btn green" onClick={save}>{tt("تأكيد التسديد")}</Btn></div>
     </Modal>
   );
 }

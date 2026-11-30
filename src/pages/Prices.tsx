@@ -5,6 +5,7 @@ import { Icon } from "../lib/icons";
 import { itemKey, type PriceRow } from "../lib/prices";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { Empty, ErrorBox, Loading, Page, Stat, attempt, useAsync } from "../lib/ui";
+import { tf, tt } from "../lib/i18n";
 
 /** «قائمة الأسعار»: the price memory the trips fill in by themselves */
 export default function Prices() {
@@ -31,36 +32,35 @@ export default function Prices() {
   async function setPrice(r: PriceRow, v: string) {
     const p = num(v);
     if (!v.trim() || p === Number(r.unit_price) || p < 0) return;
-    await attempt(async () => { must(await sb.from("price_book").update({ unit_price: p, updated_at: new Date().toISOString() }).eq("id", r.id)); reload(); }, "تم تحديث السعر");
+    await attempt(async () => { must(await sb.from("price_book").update({ unit_price: p, updated_at: new Date().toISOString() }).eq("id", r.id)); reload(); }, tt("تم تحديث السعر"));
   }
   async function del(r: PriceRow & { client_name?: string }) {
-    if (!confirm(`حذف سعر «${r.item_label}»${r.client_name ? ` للزبون ${r.client_name}` : ""}؟`)) return;
-    await attempt(async () => { must(await sb.from("price_book").delete().eq("id", r.id)); reload(); }, "تم الحذف");
+    if (!confirm(tf("حذف سعر «{0}»{1}؟", r.item_label, r.client_name ? tf(" للزبون {0}", r.client_name) : ""))) return;
+    await attempt(async () => { must(await sb.from("price_book").delete().eq("id", r.id)); reload(); }, tt("تم الحذف"));
   }
 
   const all = data ?? [];
   return (
-    <Page title="قائمة الأسعار">
+    <Page title={tt("قائمة الأسعار")}>
       <p className="muted small no-print" style={{ marginTop: -6 }}>
-        يتعلّم البرنامج السعر وحده: كل سعر تكتبه في رحلة يصبح السعر المقترح للسلعة نفسها في المرة القادمة — سعر خاص بكل زبون، وسعر عام لباقي الزبائن.
-        السعر هنا للوحدة الواحدة، ويُضرب في العدد.</p>
+        {tt("يتعلّم البرنامج السعر وحده: كل سعر تكتبه في رحلة يصبح السعر المقترح للسلعة نفسها في المرة القادمة — سعر خاص بكل زبون، وسعر عام لباقي الزبائن. السعر هنا للوحدة الواحدة، ويُضرب في العدد.")}</p>
       <div className="grid c3" style={{ marginBottom: 12 }}>
-        <Stat label="سلع لها سعر عام" value={all.filter((r) => !r.client_id).length} icon="box" tone="info" />
-        <Stat label="أسعار خاصة بالزبائن" value={all.filter((r) => r.client_id).length} icon="users" tone="violet" />
-        <Stat label="تغيّرت هذا الشهر" value={all.filter((r) => r.updated_at >= new Date().toISOString().slice(0, 8) + "01").length} icon="calendar" />
+        <Stat label={tt("سلع لها سعر عام")} value={all.filter((r) => !r.client_id).length} icon="box" tone="info" />
+        <Stat label={tt("أسعار خاصة بالزبائن")} value={all.filter((r) => r.client_id).length} icon="users" tone="violet" />
+        <Stat label={tt("تغيّرت هذا الشهر")} value={all.filter((r) => r.updated_at >= new Date().toISOString().slice(0, 8) + "01").length} icon="calendar" />
       </div>
       <div className="toolbar">
         <div className="seg">
-          <button className={who === "general" ? "on" : ""} onClick={() => setWho("general")}>السعر العام</button>
-          <button className={who === "client" ? "on" : ""} onClick={() => setWho("client")}>أسعار الزبائن</button>
+          <button className={who === "general" ? "on" : ""} onClick={() => setWho("general")}>{tt("السعر العام")}</button>
+          <button className={who === "client" ? "on" : ""} onClick={() => setWho("client")}>{tt("أسعار الزبائن")}</button>
         </div>
-        <input placeholder={who === "general" ? "بحث عن سلعة…" : "بحث عن سلعة أو زبون…"} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input placeholder={who === "general" ? tt("بحث عن سلعة…") : tt("بحث عن سلعة أو زبون…")} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <ErrorBox msg={error} />
-      {loading ? <Loading /> : rows.length === 0 ? <Empty icon="box">لا توجد أسعار.</Empty> : (<>
+      {loading ? <Loading /> : rows.length === 0 ? <Empty icon="box">{tt("لا توجد أسعار.")}</Empty> : (<>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>السلعة</th>{who === "client" && <th>الزبون</th>}<th className="num">سعر الوحدة</th><th className="num">مرات الاستعمال</th><th>آخر تغيير</th>{edit && <th />}</tr></thead>
+            <thead><tr><th>{tt("السلعة")}</th>{who === "client" && <th>{tt("الزبون")}</th>}<th className="num">{tt("سعر الوحدة")}</th><th className="num">{tt("مرات الاستعمال")}</th><th>{tt("آخر تغيير")}</th>{edit && <th />}</tr></thead>
             <tbody>
               {rows.slice(0, more).map((r) => (
                 <tr key={r.id}>
@@ -68,16 +68,16 @@ export default function Prices() {
                   {who === "client" && <td>{r.client_name}</td>}
                   <td className="num">{edit
                     ? <input key={`${r.id}-${r.unit_price}`} className="num amount" inputMode="decimal" defaultValue={String(Number(r.unit_price))} style={{ width: 110 }}
-                        aria-label={`سعر ${r.item_label}`} onBlur={(e) => setPrice(r, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                        aria-label={tf("سعر {0}", r.item_label)} onBlur={(e) => setPrice(r, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
                     : money(r.unit_price)}</td>
                   <td className="num">{r.uses}</td>
                   <td>{dmy(r.updated_at.slice(0, 10))}</td>
-                  {edit && <td><button className="icon-btn" title="حذف" aria-label="حذف" onClick={() => del(r)}><Icon name="trash" size="sm" /></button></td>}
+                  {edit && <td><button className="icon-btn" title={tt("حذف")} aria-label={tt("حذف")} onClick={() => del(r)}><Icon name="trash" size="sm" /></button></td>}
                 </tr>))}
             </tbody>
           </table>
         </div>
-        {rows.length > more && <div className="row" style={{ justifyContent: "center", marginTop: 10 }}><button className="btn ghost" onClick={() => setMore((m) => m + 200)}>عرض المزيد ({rows.length - more})</button></div>}
+        {rows.length > more && <div className="row" style={{ justifyContent: "center", marginTop: 10 }}><button className="btn ghost" onClick={() => setMore((m) => m + 200)}>{tf("عرض المزيد ({0})", rows.length - more)}</button></div>}
       </>)}
     </Page>
   );

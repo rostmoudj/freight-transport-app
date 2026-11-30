@@ -9,6 +9,11 @@ import "@fontsource/noto-kufi-arabic/500.css";
 import "@fontsource/noto-kufi-arabic/600.css";
 import "@fontsource/noto-kufi-arabic/700.css";
 import "./styles.css";
+import { applyDocLang } from "./lib/i18n";
+import { initTheme } from "./lib/theme";
+
+applyDocLang();
+initTheme();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

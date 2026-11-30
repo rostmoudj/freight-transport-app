@@ -4,6 +4,7 @@ import { Icon } from "../lib/icons";
 import { OPS, TABLES, diffOf, summaryOf, useNames, when, who } from "../lib/stamp";
 import { sb } from "../lib/supabase";
 import { Empty, ErrorBox, Loading, Page, useAsync } from "../lib/ui";
+import { isFr, tf, tt } from "../lib/i18n";
 
 const PAGE = 100;
 /** where a record can be opened in the app */
@@ -55,28 +56,28 @@ export default function Audit() {
   const people = [...names.entries()];
 
   return (
-    <Page title="سجل العمليات">
-      <p className="muted small" style={{ marginTop: -6 }}>كل إضافة وتعديل وحذف في البرنامج: من قام به، ومتى، وما الذي تغيّر. لا يمكن تعديل هذا السجل.</p>
+    <Page title={tt("سجل العمليات")}>
+      <p className="muted small" style={{ marginTop: -6 }}>{tt("كل إضافة وتعديل وحذف في البرنامج: من قام به، ومتى، وما الذي تغيّر. لا يمكن تعديل هذا السجل.")}</p>
       <div className="toolbar audit-filters">
-        <select value={user} onChange={(e) => { setUser(e.target.value); setPages(1); }} aria-label="المستخدم">
-          <option value="">كل المستخدمين</option>
+        <select value={user} onChange={(e) => { setUser(e.target.value); setPages(1); }} aria-label={tt("المستخدم")}>
+          <option value="">{tt("كل المستخدمين")}</option>
           {people.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
-          <option value="__none">النظام / الاستيراد</option>
+          <option value="__none">{tt("النظام / الاستيراد")}</option>
         </select>
-        <select value={table} onChange={(e) => { setTable(e.target.value); setPages(1); }} aria-label="نوع البيانات">
-          <option value="">كل البيانات</option>
+        <select value={table} onChange={(e) => { setTable(e.target.value); setPages(1); }} aria-label={tt("نوع البيانات")}>
+          <option value="">{tt("كل البيانات")}</option>
           {Object.entries(TABLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <select value={op} onChange={(e) => { setOp(e.target.value); setPages(1); }} aria-label="العملية">
-          <option value="">كل العمليات</option>
+        <select value={op} onChange={(e) => { setOp(e.target.value); setPages(1); }} aria-label={tt("العملية")}>
+          <option value="">{tt("كل العمليات")}</option>
           {Object.entries(OPS).map(([k, v]) => <option key={k} value={k}>{v.t}</option>)}
         </select>
-        <label className="check">من <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPages(1); }} /></label>
-        <label className="check">إلى <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPages(1); }} /></label>
-        <input placeholder="بحث في المحتوى: اسم، مبلغ، رقم…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="check">{tt("من")} <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPages(1); }} /></label>
+        <label className="check">{tt("إلى")} <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPages(1); }} /></label>
+        <input placeholder={tt("بحث في المحتوى: اسم، مبلغ، رقم…")} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <ErrorBox msg={error} />
-      {loading && !data ? <Loading /> : rows.length === 0 ? <Empty icon="list">لا توجد عمليات بهذه الشروط.</Empty> : (<>
+      {loading && !data ? <Loading /> : rows.length === 0 ? <Empty icon="list">{tt("لا توجد عمليات بهذه الشروط.")}</Empty> : (<>
         <div className="audit-list">
           {rows.map((a) => {
             const d = a.op === "UPDATE" ? diffOf(a.old_data, a.new_data) : [];
@@ -86,22 +87,22 @@ export default function Audit() {
                 <button type="button" className="audit-row" onClick={() => setOpen(open === a.id ? null : a.id)}>
                   <span className={`tag ${OPS[a.op]?.c}`}>{OPS[a.op]?.t ?? a.op}</span>
                   <span className="audit-what"><b>{TABLES[a.table_name] ?? a.table_name}</b> <span className="muted">{summaryOf(a.new_data ?? a.old_data)}</span>
-                    {a.op === "UPDATE" && d.length > 0 && <small className="audit-fields">{d.map((x) => x.label).join("، ")}</small>}</span>
-                  <span className="audit-who"><Icon name="users" size="sm" /> {who(names, a.user_id, "النظام / الاستيراد")}</span>
+                    {a.op === "UPDATE" && d.length > 0 && <small className="audit-fields">{d.map((x) => x.label).join(tt("، "))}</small>}</span>
+                  <span className="audit-who"><Icon name="users" size="sm" /> {who(names, a.user_id, tt("النظام / الاستيراد"))}</span>
                   <span className="audit-when ltr">{when(a.at)}</span>
                 </button>
                 {open === a.id && <div className="audit-detail">
                   {a.op === "UPDATE" ? (d.length ? <table className="hist-diff"><tbody>{d.map((x) => (
-                    <tr key={x.k}><th>{x.label}</th><td className="from">{x.from}</td><td className="arrow">←</td><td className="to">{x.to}</td></tr>))}</tbody></table>
-                    : <span className="muted small">لا تغيير في البيانات الظاهرة.</span>)
-                    : <span className="small">{a.op === "DELETE" ? "حُذف: " : "أُضيف: "}{summaryOf(a.new_data ?? a.old_data) || "—"}</span>}
-                  {link && <Link className="btn sm ghost" to={link}><Icon name="chevron" size="sm" /> فتح</Link>}
+                    <tr key={x.k}><th>{x.label}</th><td className="from">{x.from}</td><td className="arrow">{isFr ? "→" : "←"}</td><td className="to">{x.to}</td></tr>))}</tbody></table>
+                    : <span className="muted small">{tt("لا تغيير في البيانات الظاهرة.")}</span>)
+                    : <span className="small">{a.op === "DELETE" ? tt("حُذف: ") : tt("أُضيف: ")}{summaryOf(a.new_data ?? a.old_data) || "—"}</span>}
+                  {link && <Link className="btn sm ghost" to={link}><Icon name="chevron" size="sm" /> {tt("فتح")}</Link>}
                 </div>}
               </div>);
           })}
         </div>
         {(data ?? []).length >= PAGE * pages && <div className="row" style={{ justifyContent: "center", marginTop: 12 }}>
-          <button className="btn ghost" onClick={() => setPages(pages + 1)} disabled={loading}>عرض المزيد</button></div>}
+          <button className="btn ghost" onClick={() => setPages(pages + 1)} disabled={loading}>{tt("عرض المزيد")}</button></div>}
       </>)}
     </Page>
   );

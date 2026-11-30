@@ -2,6 +2,7 @@ import { Icon } from "./icons";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { IconName } from "./icons";
 import { useLocation, useNavigate } from "react-router-dom";
+import { tf, tt } from "./i18n";
 
 const PAGE_CACHE = new Map<string, unknown>();
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -32,7 +33,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   return { data, error, loading, reload: run, setData };
 }
 
-const NAV_TITLES = new Set(["الرئيسية", "القوائم", "الزبائن", "الديون", "الصناديق", "الإعدادات", "العمال", "ملاحظات الاستيراد", "استيراد البيانات", "الحوالات", "الرحلات", "حسابات السائقين"]);
+const NAV_TITLES = new Set([tt("الرئيسية"), tt("القوائم"), tt("الزبائن"), tt("الديون"), tt("الصناديق"), tt("الإعدادات"), tt("العمال"), tt("ملاحظات الاستيراد"), tt("استيراد البيانات"), tt("الحوالات"), tt("الرحلات"), tt("حسابات السائقين")]);
 
 /** icon + colour of the current section (set by the app shell, shown in every page title) */
 export const SectionCtx = createContext<{ ico: IconName; color: string } | null>(null);
@@ -42,7 +43,7 @@ function parentOf(path: string): string {
   const parts = path.split("/").filter(Boolean);
   return parts.length > 1 ? "/" + parts.slice(0, -1).join("/") : "/";
 }
-const PARENT_NAMES: Record<string, string> = { "/": "الرئيسية", "/manifests": "الرحلات", "/clients": "الزبائن", "/trips": "حسابات السائقين" };
+const PARENT_NAMES: Record<string, string> = { "/": tt("الرئيسية"), "/manifests": tt("الرحلات"), "/clients": tt("الزبائن"), "/trips": tt("حسابات السائقين") };
 
 /** «رجوع»: to the page you came from (with its filters), or up one level */
 export function BackButton() {
@@ -51,10 +52,10 @@ export function BackButton() {
   if (loc.pathname === "/") return null;
   const parent = parentOf(loc.pathname);
   const canPop = ((window.history.state as any)?.idx ?? 0) > 0;
-  const label = canPop ? "رجوع" : `رجوع إلى ${PARENT_NAMES[parent] ?? "الصفحة السابقة"}`;
+  const label = canPop ? tt("رجوع") : tf("رجوع إلى {0}", PARENT_NAMES[parent] ?? tt("الصفحة السابقة"));
   return (
     <button type="button" className="back-btn no-print" onClick={() => (canPop ? nav(-1) : nav(parent))} title={label} aria-label={label}>
-      <Icon name="back" /><span>رجوع</span>
+      <Icon name="back" /><span>{tt("رجوع")}</span>
     </button>
   );
 }
@@ -110,7 +111,7 @@ export function Badge({ tone, children }: { tone?: string; children: ReactNode }
   return <span className={`badge ${tone ?? ""}`}>{children}</span>;
 }
 
-export function Loading() { return <div className="loading"><span className="spinner" /> جارٍ التحميل…</div>; }
+export function Loading() { return <div className="loading"><span className="spinner" /> {tt("جارٍ التحميل…")}</div>; }
 export function ErrorBox({ msg }: { msg: string | null }) { return msg ? <div className="alert bad">{msg}</div> : null; }
 export function Empty({ children, icon = "box" }: { children: ReactNode; icon?: IconName }) {
   return <div className="empty"><span className="empty-ico"><Icon name={icon} size="lg" /></span><div>{children}</div></div>;
@@ -122,7 +123,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="إغلاق"><Icon name="x" size="sm" /></button>
+          <button className="icon-btn" onClick={onClose} aria-label={tt("إغلاق")}><Icon name="x" size="sm" /></button>
         </div>
         <div className="modal-body">{children}</div>
       </div>

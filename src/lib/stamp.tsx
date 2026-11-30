@@ -4,6 +4,7 @@ import { DEPOTS, PAY_MODES, money } from "./fmt";
 import { Icon } from "./icons";
 import { sb } from "./supabase";
 import { Modal } from "./ui";
+import { isFr, tf, tt } from "./i18n";
 
 /* ------------------------------------------------------------------ *
  * Who created / changed a record, and when — on every kind of record.
@@ -28,7 +29,7 @@ let namesP: Promise<Map<string, string>> | null = null;
 export function loadNames(): Promise<Map<string, string>> {
   if (NAMES) return Promise.resolve(NAMES);
   if (!namesP) namesP = Promise.resolve(sb.rpc("user_names")).then((r) => {
-    NAMES = new Map(((r.data ?? []) as any[]).map((x) => [x.user_id, x.full_name || "مستخدم"]));
+    NAMES = new Map(((r.data ?? []) as any[]).map((x) => [x.user_id, x.full_name || tt("مستخدم")]));
     return NAMES;
   }).catch(() => (NAMES = new Map()));
   return namesP;
@@ -38,8 +39,8 @@ export function useNames() {
   useEffect(() => { let on = true; loadNames().then((x) => on && setM(x)); return () => { on = false; }; }, []);
   return m;
 }
-export const who = (names: Map<string, string>, id?: string | null, imported = "من الملفات المستوردة") =>
-  id ? names.get(id) ?? "مستخدم" : imported;
+export const who = (names: Map<string, string>, id?: string | null, imported = tt("من الملفات المستوردة")) =>
+  id ? names.get(id) ?? tt("مستخدم") : imported;
 
 /** one line: «أُنشئ: Rostom · 30/11/2026 11:42 — عُدِّل: Mourad · 30/11/2026 14:05» */
 export function Stamp({ row, className = "" }: { row?: Stamped | null; className?: string }) {
@@ -47,8 +48,8 @@ export function Stamp({ row, className = "" }: { row?: Stamped | null; className
   if (!row || (!row.created_at && !row.updated_at)) return null;
   return (
     <div className={`stamp ${className}`}>
-      {row.created_at && <span><Icon name="plus" size="sm" /> أُنشئ: <b>{who(names, row.created_by)}</b> · <span className="ltr">{when(row.created_at)}</span></span>}
-      {row.updated_at && <span><Icon name="edit" size="sm" /> آخر تعديل: <b>{who(names, row.updated_by, "النظام")}</b> · <span className="ltr">{when(row.updated_at)}</span></span>}
+      {row.created_at && <span><Icon name="plus" size="sm" /> {tt("أُنشئ:")} <b>{who(names, row.created_by)}</b> · <span className="ltr">{when(row.created_at)}</span></span>}
+      {row.updated_at && <span><Icon name="edit" size="sm" /> {tt("آخر تعديل:")} <b>{who(names, row.updated_by, tt("النظام"))}</b> · <span className="ltr">{when(row.updated_at)}</span></span>}
     </div>
   );
 }
@@ -78,11 +79,11 @@ export function StampIcon({ table, id, row, title }: { table: string; id?: strin
   }
   return (<>
     <button ref={btn} type="button" className={`stamp-btn ${data?.updated_at ? "edited" : ""}`} onClick={toggle}
-      title="من أنشأ ومن عدّل ومتى" aria-label="من أنشأ ومن عدّل ومتى" aria-expanded={open}><Icon name="clock" size="sm" /></button>
+      title={tt("من أنشأ ومن عدّل ومتى")} aria-label={tt("من أنشأ ومن عدّل ومتى")} aria-expanded={open}><Icon name="clock" size="sm" /></button>
     {open && createPortal(
       <div className="stamp-pop" style={pos} onMouseLeave={() => setOpen(false)}>
-        {data ? <Stamp row={data} /> : <div className="muted small">لا توجد معلومات.</div>}
-        <button type="button" className="btn sm ghost" onClick={() => { setHist(true); setOpen(false); }}><Icon name="list" size="sm" /> كل التعديلات</button>
+        {data ? <Stamp row={data} /> : <div className="muted small">{tt("لا توجد معلومات.")}</div>}
+        <button type="button" className="btn sm ghost" onClick={() => { setHist(true); setOpen(false); }}><Icon name="list" size="sm" /> {tt("كل التعديلات")}</button>
       </div>, document.body)}
     {hist && <History table={table} id={String(id)} title={title} onClose={() => setHist(false)} />}
   </>);
@@ -91,38 +92,38 @@ export function StampIcon({ table, id, row, title }: { table: string; id?: strin
 /* -------------------- the full history of one record -------------------- */
 
 export const TABLES: Record<string, string> = {
-  manifests: "رحلة", manifest_items: "طرد", clients: "زبون", client_ledger: "حساب زبون", cash_movements: "حركة صندوق",
-  cash_counts: "جرد صندوق", box_transfers: "تحويل بين الصناديق", money_transfers: "حوالة", employees: "عامل",
-  employee_ledger: "حساب عامل", trips: "حساب سائق", trip_expenses: "مصروف رحلة", rent_payments: "كراء", victo_loads: "حمولة فيكتو",
-  profiles: "مستخدم", vehicles: "شاحنة", settings: "إعداد", role_permissions: "صلاحية", cash_boxes: "صندوق", depots: "مخزن",
-  load_products: "منتج الحمولة", load_weight_tariff: "تسعيرة الوزن", public_transport_tiers: "شرائح النقل العمومي", price_book: "سعر",
+  manifests: tt("رحلة"), manifest_items: tt("طرد"), clients: tt("زبون"), client_ledger: tt("حساب زبون"), cash_movements: tt("حركة صندوق"),
+  cash_counts: tt("جرد صندوق"), box_transfers: tt("تحويل بين الصناديق"), money_transfers: tt("حوالة"), employees: tt("عامل"),
+  employee_ledger: tt("حساب عامل"), trips: tt("حساب سائق"), trip_expenses: tt("مصروف رحلة"), rent_payments: tt("كراء"), victo_loads: tt("حمولة فيكتو"),
+  profiles: tt("مستخدم"), vehicles: tt("شاحنة"), settings: tt("إعداد"), role_permissions: tt("صلاحية"), cash_boxes: tt("صندوق"), depots: tt("مخزن"),
+  load_products: tt("منتج الحمولة"), load_weight_tariff: tt("تسعيرة الوزن"), public_transport_tiers: tt("شرائح النقل العمومي"), price_book: tt("سعر"),
 };
 export const OPS: Record<string, { t: string; c: string }> = {
-  INSERT: { t: "إضافة", c: "ok" }, UPDATE: { t: "تعديل", c: "info" }, DELETE: { t: "حذف", c: "bad" },
+  INSERT: { t: tt("إضافة"), c: "ok" }, UPDATE: { t: tt("تعديل"), c: "info" }, DELETE: { t: tt("حذف"), c: "bad" },
 };
 const FIELDS: Record<string, string> = {
-  client_name: "الزبون", name: "الاسم", phone: "الهاتف", qty_text: "العدد", details: "التفاصيل", amount: "المبلغ", paid_amount: "المدفوع",
-  pay_mode: "طريقة الدفع", pay_note: "ملاحظة الدفع", delivered: "التوزيع", delivered_at: "وقت التسليم", loaded_at: "وقت التحميل",
-  arrived_at: "وقت الوصول", line_no: "رقم السطر", number: "الرقم", manifest_date: "التاريخ", from_depot: "من", to_depot: "إلى",
-  status: "الحالة", vehicle_id: "الشاحنة", driver_id: "السائق", notes: "ملاحظات", kind: "النوع", carrier_name: "الناقل",
-  description: "البيان", move_date: "التاريخ", direction: "الاتجاه", category: "الصنف", box_id: "الصندوق", entry_date: "التاريخ",
-  debit: "مدين", credit: "دائن", note: "ملاحظة", has_account: "بالحساب", is_active: "نشط", full_name: "الاسم", role: "المنصب",
-  depot_id: "المخزن", value: "القيمة", unit_price: "سعر الوحدة", km_start: "العداد عند الانطلاق", km_end: "العداد عند الوصول",
-  km_rate: "سعر الكيلومتر", road_advance: "تسبيق الطريق", start_date: "تاريخ الانطلاق", end_date: "تاريخ الوصول",
-  daily_wage: "الأجرة اليومية", job: "الوظيفة", sender_name: "المرسل", receiver_name: "المستلم", fee: "العمولة",
-  deposit_date: "تاريخ الإيداع", paid_date: "تاريخ الدفع", from_box: "من صندوق", to_box: "إلى صندوق", received: "استُلم",
-  counted: "المبلغ المعدود", expected: "المبلغ المنتظر", code: "رمز الطرد",
+  client_name: tt("الزبون"), name: tt("الاسم"), phone: tt("الهاتف"), qty_text: tt("العدد"), details: tt("التفاصيل"), amount: tt("المبلغ"), paid_amount: tt("المدفوع"),
+  pay_mode: tt("طريقة الدفع"), pay_note: tt("ملاحظة الدفع"), delivered: tt("التوزيع"), delivered_at: tt("وقت التسليم"), loaded_at: tt("وقت التحميل"),
+  arrived_at: tt("وقت الوصول"), line_no: tt("رقم السطر"), number: tt("الرقم"), manifest_date: tt("التاريخ"), from_depot: tt("من"), to_depot: tt("إلى"),
+  status: tt("الحالة"), vehicle_id: tt("الشاحنة"), driver_id: tt("السائق"), notes: tt("ملاحظات"), kind: tt("النوع"), carrier_name: tt("الناقل"),
+  description: tt("البيان"), move_date: tt("التاريخ"), direction: tt("الاتجاه"), category: tt("الصنف"), box_id: tt("الصندوق"), entry_date: tt("التاريخ"),
+  debit: tt("مدين"), credit: tt("دائن"), note: tt("ملاحظة"), has_account: tt("بالحساب"), is_active: tt("نشط"), full_name: tt("الاسم"), role: tt("المنصب"),
+  depot_id: tt("المخزن"), value: tt("القيمة"), unit_price: tt("سعر الوحدة"), km_start: tt("العداد عند الانطلاق"), km_end: tt("العداد عند الوصول"),
+  km_rate: tt("سعر الكيلومتر"), road_advance: tt("تسبيق الطريق"), start_date: tt("تاريخ الانطلاق"), end_date: tt("تاريخ الوصول"),
+  daily_wage: tt("الأجرة اليومية"), job: tt("الوظيفة"), sender_name: tt("المرسل"), receiver_name: tt("المستلم"), fee: tt("العمولة"),
+  deposit_date: tt("تاريخ الإيداع"), paid_date: tt("تاريخ الدفع"), from_box: tt("من صندوق"), to_box: tt("إلى صندوق"), received: tt("استُلم"),
+  counted: tt("المبلغ المعدود"), expected: tt("المبلغ المنتظر"), code: tt("رمز الطرد"),
 };
 const HIDDEN = new Set(["id", "created_at", "created_by", "updated_at", "updated_by", "norm_name", "qty", "scanned_by", "manifest_id",
   "client_id", "code", "ref_id", "ref_table", "manifest_item_id", "employee_id", "trip_id", "item_key"]);
-const BOXES: Record<string, string> = { 1: "صندوق القرارة", 2: "صندوق الجزائر", 3: "الصندوق العام" };
+const BOXES: Record<string, string> = { 1: tt("صندوق القرارة"), 2: tt("صندوق الجزائر"), 3: tt("الصندوق العام") };
 function val(k: string, v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "boolean") return k === "delivered" ? (v ? "وُزِّعت" : "لم تُوزَّع") : v ? "نعم" : "لا";
+  if (typeof v === "boolean") return k === "delivered" ? (v ? tt("وُزِّعت") : tt("لم تُوزَّع")) : v ? tt("نعم") : tt("لا");
   if (k === "pay_mode") return PAY_MODES[String(v)]?.label ?? String(v);
   if (k === "from_depot" || k === "to_depot" || k === "depot_id") return DEPOTS[Number(v)] ?? String(v);
   if (k === "box_id" || k === "from_box" || k === "to_box") return BOXES[String(v)] ?? String(v);
-  if (k === "direction") return v === "in" ? "داخل" : v === "out" ? "خارج" : String(v);
+  if (k === "direction") return v === "in" ? tt("داخل") : v === "out" ? tt("خارج") : String(v);
   if (/_at$/.test(k)) return when(String(v));
   if (["amount", "paid_amount", "debit", "credit", "unit_price", "fee", "road_advance", "counted", "expected", "daily_wage", "km_rate"].includes(k)) return money(Number(v));
   return String(v);
@@ -134,7 +135,7 @@ export function diffOf(old: any, nw: any): { k: string; label: string; from: str
 }
 export function summaryOf(d: any): string {
   if (!d) return "";
-  const parts = [d.client_name ?? d.name ?? d.full_name ?? d.description ?? d.sender_name, d.number ? `رقم ${d.number}` : null,
+  const parts = [d.client_name ?? d.name ?? d.full_name ?? d.description ?? d.sender_name, d.number ? tf("رقم {0}", d.number) : null,
     d.details, d.amount !== undefined && d.amount !== null ? money(Number(d.amount)) : null].filter(Boolean);
   return parts.join(" · ");
 }
@@ -147,9 +148,9 @@ export function History({ table, id, title, onClose }: { table: string; id: stri
     sb.rpc("row_history", { p_table: table, p_id: id }).then((r) => { if (r.error) setErr(r.error.message); else setRows(r.data as any[]); });
   }, [table, id]);
   return (
-    <Modal title={`سجل ${title ?? TABLES[table] ?? "العنصر"}`} onClose={onClose} wide>
+    <Modal title={tf("سجل {0}", title ?? TABLES[table] ?? tt("العنصر"))} onClose={onClose} wide>
       {err ? <div className="alert bad">{err}</div> : rows === null ? <div className="loading"><span className="spinner" /></div>
-        : rows.length === 0 ? <p className="muted">لا توجد حركات مسجلة لهذا العنصر.</p> : (
+        : rows.length === 0 ? <p className="muted">{tt("لا توجد حركات مسجلة لهذا العنصر.")}</p> : (
           <ol className="hist">
             {rows.map((a) => {
               const d = a.op === "UPDATE" ? diffOf(a.old_data, a.new_data) : [];
@@ -157,15 +158,15 @@ export function History({ table, id, title, onClose }: { table: string; id: stri
                 <li key={a.id} className={`hist-${OPS[a.op]?.c}`}>
                   <div className="hist-head">
                     <span className={`tag ${OPS[a.op]?.c}`}>{OPS[a.op]?.t ?? a.op}</span>
-                    <b>{who(names, a.user_id, "النظام / الاستيراد")}</b>
+                    <b>{who(names, a.user_id, tt("النظام / الاستيراد"))}</b>
                     <span className="ltr muted">{when(a.at)}</span>
                   </div>
                   {a.op === "INSERT" && <div className="small muted">{summaryOf(a.new_data)}</div>}
-                  {a.op === "DELETE" && <div className="small">حُذف: {summaryOf(a.old_data)}</div>}
+                  {a.op === "DELETE" && <div className="small">{tf("حُذف: {0}", summaryOf(a.old_data))}</div>}
                   {a.op === "UPDATE" && (d.length ? (
                     <table className="hist-diff"><tbody>{d.map((x) => (
-                      <tr key={x.k}><th>{x.label}</th><td className="from">{x.from}</td><td className="arrow">←</td><td className="to">{x.to}</td></tr>))}
-                    </tbody></table>) : <div className="small muted">لا تغيير في البيانات الظاهرة.</div>)}
+                      <tr key={x.k}><th>{x.label}</th><td className="from">{x.from}</td><td className="arrow">{isFr ? "→" : "←"}</td><td className="to">{x.to}</td></tr>))}
+                    </tbody></table>) : <div className="small muted">{tt("لا تغيير في البيانات الظاهرة.")}</div>)}
                 </li>);
             })}
           </ol>)}

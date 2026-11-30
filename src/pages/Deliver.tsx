@@ -8,10 +8,11 @@ import { PriceBook, type PriceRow } from "../lib/prices";
 import { cachedList, must, sb } from "../lib/supabase";
 import { Empty, ErrorBox, Loading, Page, Stat, toast } from "../lib/ui";
 import { deliveredMessage, waLink } from "../lib/wa";
+import { tf, tt } from "../lib/i18n";
 
-const BOX = ["", "صندوق القرارة", "صندوق الجزائر", "الصندوق العام"];
+const BOX = ["", tt("صندوق القرارة"), tt("صندوق الجزائر"), tt("الصندوق العام")];
 const DUE = ["destination", "unpaid", "unknown"];
-const PAY_TXT: Record<string, string> = { origin: "مدفوع عند الإرسال", account: "على الحساب", free: "دون مبلغ", destination: "يُدفع عند الاستلام", unpaid: "دين", unknown: "دين" };
+const PAY_TXT: Record<string, string> = { origin: tt("مدفوع عند الإرسال"), account: tt("على الحساب"), free: tt("دون مبلغ"), destination: tt("يُدفع عند الاستلام"), unpaid: tt("دين"), unknown: tt("دين") };
 
 /**
  * «التسليم»: a client comes to the depot — find all his parcels that are still waiting,
@@ -93,7 +94,7 @@ export default function Deliver() {
     try {
       const items = chosen.map((x) => ({ id: x.id, amount: Number(x.amount) ? null : price[x.id] ? num(price[x.id]) : null }));
       const r = must(await sb.rpc("deliver_parcels", { p_items: items, p_box: box, p_collect: collect && toCollect > 0 })) as any;
-      toast(`سُلِّم ${r.delivered} طرد${collect && r.collected ? ` وحُصِّل ${money(r.collected)}` : ""}`);
+      toast(tf("سُلِّم {0} طرد{1}", r.delivered, collect && r.collected ? tf(" وحُصِّل {0}", money(r.collected)) : ""));
       setDone({ n: r.delivered, paid: collect ? Number(r.collected) : 0, client });
       await load();
     } catch (e) { setErr((e as Error).message); }
@@ -102,26 +103,26 @@ export default function Deliver() {
 
   const wa = done ? waLink(done.client.phone, deliveredMessage(done.client.name, done.n, done.paid, settings.company.name_ar)) : null;
   return (
-    <Page title="تسليم الطرود للزبون">
-      <p className="muted small" style={{ marginTop: -6 }}>اكتب اسم الزبون أو هاتفه، فتظهر كل طروده التي لم تُسلَّم بعد من كل الرحلات.</p>
+    <Page title={tt("تسليم الطرود للزبون")}>
+      <p className="muted small" style={{ marginTop: -6 }}>{tt("اكتب اسم الزبون أو هاتفه، فتظهر كل طروده التي لم تُسلَّم بعد من كل الرحلات.")}</p>
       <div className="deliver-pick">
-        <ClientPicker big clients={clients} value={name} placeholder="اسم الزبون أو رقم هاتفه" ariaLabel="الزبون" newText={null}
+        <ClientPicker big clients={clients} value={name} placeholder={tt("اسم الزبون أو رقم هاتفه")} ariaLabel={tt("الزبون")} newText={null}
           onChange={(v) => { setName(v); if (sp.get("client")) setSp({}, { replace: true }); }} />
       </div>
       <div className="toolbar">
-        {profile?.depot_id && <label className="check"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> الواصلة إلى {DEPOTS[profile.depot_id]} فقط</label>}
-        <label className="check"><input type="checkbox" checked={older} onChange={(e) => setOlder(e.target.checked)} /> مع الأقدم من 3 أشهر</label>
+        {profile?.depot_id && <label className="check"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> {tf("الواصلة إلى {0} فقط", DEPOTS[profile.depot_id])}</label>}
+        <label className="check"><input type="checkbox" checked={older} onChange={(e) => setOlder(e.target.checked)} /> {tt("مع الأقدم من 3 أشهر")}</label>
       </div>
       <ErrorBox msg={err} />
       {done && <div className="deliver-done">
         <span className="sr-ico"><Icon name="check" /></span>
-        <div><b>سُلِّم {done.n} طرد{done.paid ? <> وحُصِّل <span className="ltr">{money(done.paid)}</span></> : null}</b>
+        <div><b>{tf("سُلِّم {0} طرد", done.n)}{done.paid ? <> {tt("وحُصِّل")} <span className="ltr">{money(done.paid)}</span></> : null}</b>
           <small>{done.client.name}</small></div>
-        {wa && <a className="btn ghost sm" href={wa} target="_blank" rel="noreferrer"><Icon name="chat" size="sm" /> إرسال تأكيد عبر واتساب</a>}
+        {wa && <a className="btn ghost sm" href={wa} target="_blank" rel="noreferrer"><Icon name="chat" size="sm" /> {tt("إرسال تأكيد عبر واتساب")}</a>}
       </div>}
-      {!client ? (name ? <Empty icon="users">اختر الزبون من القائمة.</Empty> : null)
+      {!client ? (name ? <Empty icon="users">{tt("اختر الزبون من القائمة.")}</Empty> : null)
         : rows === null ? <Loading />
-        : rows.length === 0 ? <Empty icon="check">لا توجد طرود تنتظر هذا الزبون{onlyMine && profile?.depot_id ? ` في ${DEPOTS[profile.depot_id]}` : ""}.</Empty>
+        : rows.length === 0 ? <Empty icon="check">{tt("لا توجد طرود تنتظر هذا الزبون")}{onlyMine && profile?.depot_id ? tf(" في {0}", DEPOTS[profile.depot_id]) : ""}.</Empty>
         : (<>
           <div className="deliver-list">
             {rows.map((x) => {
@@ -130,27 +131,27 @@ export default function Deliver() {
                 <label key={x.id} className={`dl-item ${pick[x.id] ? "on" : ""}`}>
                   <input type="checkbox" checked={!!pick[x.id]} onChange={(e) => setPick({ ...pick, [x.id]: e.target.checked })} />
                   <div className="dl-main">
-                    <b>{[x.qty_text, x.details].filter(Boolean).join(" · ") || "طرد"}</b>
-                    <small>الرحلة <Link to={`/manifests/${x.manifest_id}`} className="ltr" onClick={(e) => e.stopPropagation()}>{m.number}</Link> · <span className="ltr">{dmy(m.manifest_date)}</span> · من {DEPOTS[m.from_depot]} إلى {DEPOTS[m.to_depot]}
-                      {x.code && <> · <span className="ltr nowrap">{x.code}</span></>}{x.arrived_at && <> · <span className="ok-text-s">وصل</span></>}</small>
+                    <b>{[x.qty_text, x.details].filter(Boolean).join(" · ") || tt("طرد")}</b>
+                    <small>{tt("الرحلة")} <Link to={`/manifests/${x.manifest_id}`} className="ltr" onClick={(e) => e.stopPropagation()}>{m.number}</Link> · <span className="ltr">{dmy(m.manifest_date)}</span> {tf("· من {0} إلى {1}", DEPOTS[m.from_depot], DEPOTS[m.to_depot])}
+                      {x.code && <> · <span className="ltr nowrap">{x.code}</span></>}{x.arrived_at && <> · <span className="ok-text-s">{tt("وصل")}</span></>}</small>
                   </div>
                   <div className="dl-amt" onClick={(e) => needPrice && e.preventDefault()}>
                     {needPrice
-                      ? <input className="num amount" inputMode="decimal" placeholder="السعر" value={price[x.id] ?? ""} onChange={(e) => setPrice({ ...price, [x.id]: e.target.value })} aria-label="سعر الطرد" />
+                      ? <input className="num amount" inputMode="decimal" placeholder={tt("السعر")} value={price[x.id] ?? ""} onChange={(e) => setPrice({ ...price, [x.id]: e.target.value })} aria-label={tt("سعر الطرد")} />
                       : <b className="ltr">{money(x.amount)}</b>}
-                    <small className={DUE.includes(x.pay_mode) ? "due" : ""}>{PAY_TXT[x.pay_mode] ?? ""}{Number(x.paid_amount) > 0 && DUE.includes(x.pay_mode) ? ` (دُفع ${money(x.paid_amount)})` : ""}</small>
+                    <small className={DUE.includes(x.pay_mode) ? "due" : ""}>{PAY_TXT[x.pay_mode] ?? ""}{Number(x.paid_amount) > 0 && DUE.includes(x.pay_mode) ? tf(" (دُفع {0})", money(x.paid_amount)) : ""}</small>
                   </div>
                 </label>);
             })}
           </div>
           <div className="deliver-bar">
-            <Stat label="طرود مختارة" value={`${chosen.length} من ${rows.length}`} icon="box" />
-            <Stat label="المبلغ المطلوب" value={money(toCollect)} icon="banknote" tone={toCollect ? "bad" : "ok"} />
+            <Stat label={tt("طرود مختارة")} value={tf("{0} من {1}", chosen.length, rows.length)} icon="box" />
+            <Stat label={tt("المبلغ المطلوب")} value={money(toCollect)} icon="banknote" tone={toCollect ? "bad" : "ok"} />
             <div className="deliver-act">
-              {can("debts.collect") && toCollect > 0 && <label className="check"><input type="checkbox" checked={collect} onChange={(e) => setCollect(e.target.checked)} /> تحصيل المبلغ الآن في
+              {can("debts.collect") && toCollect > 0 && <label className="check"><input type="checkbox" checked={collect} onChange={(e) => setCollect(e.target.checked)} /> {tt("تحصيل المبلغ الآن في")}
                 <select value={box} onChange={(e) => setBox(Number(e.target.value))} disabled={!collect}>{boxes.map((b) => <option key={b} value={b}>{BOX[b]}</option>)}</select></label>}
               <button className="btn big" disabled={busy || !chosen.length} onClick={deliver}>
-                {busy ? <span className="spinner sm" /> : <Icon name="hand" size="sm" />} تسليم {chosen.length}{collect && toCollect > 0 ? <> وتحصيل <span className="ltr">{money(toCollect)}</span></> : null}
+                {busy ? <span className="spinner sm" /> : <Icon name="hand" size="sm" />} {tf("تسليم {0}", chosen.length)}{collect && toCollect > 0 ? <> {tt("وتحصيل")} <span className="ltr">{money(toCollect)}</span></> : null}
               </button>
             </div>
           </div>

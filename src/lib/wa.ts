@@ -1,4 +1,4 @@
-import { DEPOTS } from "./fmt";
+import { DEPOTS_AR as DEPOTS } from "./fmt";
 
 /** «0560 05 88 99» → 213560058899 (WhatsApp wants the international number without +) */
 export function waNumber(phone: string | null | undefined): string | null {

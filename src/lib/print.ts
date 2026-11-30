@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import { DEPOTS, dmy, money, phone } from "./fmt";
+import { DEPOTS_AR as DEPOTS, dmy, money, phone } from "./fmt";
 
 /** link printed in the QR code: anyone can open it without an account */
 export const trackUrl = (code: string) => `${window.location.origin}/t/${encodeURIComponent(code)}`;

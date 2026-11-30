@@ -26,27 +26,31 @@ const Today = lazy(() => import("./pages/Today"));
 const Audit = lazy(() => import("./pages/Audit"));
 import WhatsNew, { APP_VERSION } from "./pages/WhatsNew";
 import { QuickSearch } from "./lib/QuickSearch";
+import { isDark, setThemePref, themePref, type ThemePref } from "./lib/theme";
+import { LANG, saveLang } from "./lib/i18n";
+import { sb } from "./lib/supabase";
+import { tf, tt } from "./lib/i18n";
 
 type Item = { to: string; label: string; ico: IconName; color: string; perm?: string | string[]; admin?: boolean };
 const NAV: Item[] = [
-  { to: "/", label: "الرئيسية", ico: "home", color: "#3b82f6" },
-  { to: "/manifests", label: "الرحلات", ico: "truck", color: "#e9a21a", perm: "manifests.view" },
-  { to: "/deliver", label: "التسليم", ico: "hand", color: "#16a34a", perm: ["parcels.scan", "manifests.edit"] },
-  { to: "/today", label: "ملخص اليوم", ico: "sun", color: "#f59e0b", perm: ["cash.view", "manifests.view"] },
-  { to: "/scan", label: "مسح الطرود", ico: "qr", color: "#0f766e", perm: ["parcels.scan", "manifests.edit"] },
-  { to: "/prices", label: "قائمة الأسعار", ico: "coins", color: "#7c3aed", perm: ["manifests.view", "manifests.edit"] },
-  { to: "/clients", label: "الزبائن", ico: "users", color: "#8b5cf6", perm: "clients.view" },
-  { to: "/debts", label: "الديون", ico: "clock", color: "#e5484d", perm: "debts.view" },
-  { to: "/cash", label: "الصناديق", ico: "wallet", color: "#22a06b", perm: "cash.view" },
-  { to: "/transfers", label: "الحوالات", ico: "swap", color: "#0ea5a4", perm: "transfers.view" },
-  { to: "/trips", label: "حسابات السائقين", ico: "list", color: "#f97316", perm: ["trips.view_all", "trips.own"] },
-  { to: "/employees", label: "العمال", ico: "worker", color: "#ec4899", perm: "employees.view" },
+  { to: "/", label: tt("الرئيسية"), ico: "home", color: "#3b82f6" },
+  { to: "/manifests", label: tt("الرحلات"), ico: "truck", color: "#e9a21a", perm: "manifests.view" },
+  { to: "/deliver", label: tt("التسليم"), ico: "hand", color: "#16a34a", perm: ["parcels.scan", "manifests.edit"] },
+  { to: "/today", label: tt("ملخص اليوم"), ico: "sun", color: "#f59e0b", perm: ["cash.view", "manifests.view"] },
+  { to: "/scan", label: tt("مسح الطرود"), ico: "qr", color: "#0f766e", perm: ["parcels.scan", "manifests.edit"] },
+  { to: "/prices", label: tt("قائمة الأسعار"), ico: "coins", color: "#7c3aed", perm: ["manifests.view", "manifests.edit"] },
+  { to: "/clients", label: tt("الزبائن"), ico: "users", color: "#8b5cf6", perm: "clients.view" },
+  { to: "/debts", label: tt("الديون"), ico: "clock", color: "#e5484d", perm: "debts.view" },
+  { to: "/cash", label: tt("الصناديق"), ico: "wallet", color: "#22a06b", perm: "cash.view" },
+  { to: "/transfers", label: tt("الحوالات"), ico: "swap", color: "#0ea5a4", perm: "transfers.view" },
+  { to: "/trips", label: tt("حسابات السائقين"), ico: "list", color: "#f97316", perm: ["trips.view_all", "trips.own"] },
+  { to: "/employees", label: tt("العمال"), ico: "worker", color: "#ec4899", perm: "employees.view" },
 ];
 const ADMIN: Item[] = [
-  { to: "/audit", label: "سجل العمليات", ico: "clock", color: "#64748b", perm: "audit.view" },
-  { to: "/issues", label: "ملاحظات الاستيراد", ico: "alert", color: "#eab308", perm: "issues.view" },
-  { to: "/import", label: "استيراد البيانات", ico: "upload", color: "#06b6d4", admin: true },
-  { to: "/settings", label: "الإعدادات", ico: "sliders", color: "#64748b", perm: ["settings.edit", "employees.edit"] },
+  { to: "/audit", label: tt("سجل العمليات"), ico: "clock", color: "#64748b", perm: "audit.view" },
+  { to: "/issues", label: tt("ملاحظات الاستيراد"), ico: "alert", color: "#eab308", perm: "issues.view" },
+  { to: "/import", label: tt("استيراد البيانات"), ico: "upload", color: "#06b6d4", admin: true },
+  { to: "/settings", label: tt("الإعدادات"), ico: "sliders", color: "#64748b", perm: ["settings.edit", "employees.edit"] },
 ];
 const BOTTOM = ["/", "/manifests", "/scan", "/deliver", "/cash", "/trips"];
 
@@ -134,6 +138,19 @@ export default function App() {
     }, 1200);
     return () => window.clearTimeout(t);
   }, [session]);
+  // night mode: auto (the device) → dark → light
+  const [theme, setTheme] = useState<ThemePref>(themePref());
+  const dark = isDark(theme);
+  function cycleTheme() { const n: ThemePref = theme === "auto" ? (isDark("auto") ? "light" : "dark") : theme === "dark" ? "light" : "auto"; setThemePref(n); setTheme(n); }
+  const themeLabel = theme === "auto" ? tt("تلقائي") : theme === "dark" ? tt("ليلي") : tt("نهاري");
+  const themeTitle = tf("الوضع: {0} — اضغط للتبديل", themeLabel);
+  // language: saved in the account too, then the app restarts in that language
+  async function switchLang() {
+    const l = LANG === "ar" ? "fr" : "ar";
+    saveLang(l);
+    try { await sb.auth.updateUser({ data: { lang: l } }); } catch { /* offline: kept on this device */ }
+    window.location.reload();
+  }
   // network state
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
@@ -150,17 +167,17 @@ export default function App() {
   if (loadError)
     return (
       <div className="login"><div className="login-art"><h2>Trans Speed</h2></div><div className="login-form"><form onSubmit={(e) => e.preventDefault()}>
-        <h1>تعذّر الاتصال</h1>
+        <h1>{tt("تعذّر الاتصال")}</h1>
         <p className="muted">{loadError}</p>
-        <button className="btn" onClick={reload}>إعادة المحاولة</button>
+        <button className="btn" onClick={reload}>{tt("إعادة المحاولة")}</button>
       </form></div></div>
     );
   if (!profile || !profile.is_active)
     return (
       <div className="login"><div className="login-art"><h2>Trans Speed</h2></div><div className="login-form"><form onSubmit={(e) => e.preventDefault()}>
-        <h1>الحساب غير مفعّل</h1>
-        <p className="muted">اتصل بالمدير لتفعيل حسابك.</p>
-        <button className="btn" onClick={signOut}>تسجيل الخروج</button>
+        <h1>{tt("الحساب غير مفعّل")}</h1>
+        <p className="muted">{tt("اتصل بالمدير لتفعيل حسابك.")}</p>
+        <button className="btn" onClick={signOut}>{tt("تسجيل الخروج")}</button>
       </form></div></div>
     );
 
@@ -175,16 +192,21 @@ export default function App() {
       <aside className={`side ${open ? "open" : ""}`}>
         <div className="brand">
           <span className="mark"><Icon name="truck" /></span>
-          <div><b>Trans Speed</b><small>نقل البضائع حلوى</small></div>
+          <div><b>Trans Speed</b><small>{tt("نقل البضائع حلوى")}</small></div>
         </div>
         {installEvt && <button className="side-install" onClick={async () => { installEvt.prompt(); await installEvt.userChoice; setInstallEvt(null); }}>
-          <Icon name="upload" size="sm" /> تثبيت التطبيق على هذا الجهاز</button>}
-        <button className="side-search" onClick={() => setQs(true)}><Icon name="search" size="sm" /><span>بحث: زبون، رحلة، طرد…</span><kbd>Ctrl K</kbd></button>
+          <Icon name="upload" size="sm" /> {tt("تثبيت التطبيق على هذا الجهاز")}</button>}
+        <div className="side-toggles">
+          <button type="button" onClick={cycleTheme} title={themeTitle} aria-label={themeTitle}><Icon name={dark ? "moon" : "sun"} size="sm" /><span>{themeLabel}</span></button>
+          <button type="button" onClick={switchLang} title={LANG === "ar" ? "Passer en français" : "التحويل إلى العربية"} aria-label={LANG === "ar" ? "Français" : "العربية"}>
+            <Icon name="globe" size="sm" /><span>{LANG === "ar" ? "Français" : "العربية"}</span></button>
+        </div>
+        <button className="side-search" onClick={() => setQs(true)}><Icon name="search" size="sm" /><span>{tt("بحث: زبون، رحلة، طرد…")}</span><kbd>Ctrl K</kbd></button>
         <nav className="nav">
           {nav.map((i) => (
             <NavLink key={i.to} to={i.to} end={i.to === "/"} title={i.label} style={{ ["--c" as string]: i.color }}><span className="nav-ico"><Icon name={i.ico} /></span><span>{i.label}</span></NavLink>
           ))}
-          {admin.length > 0 && <div className="grp adv">الإدارة</div>}
+          {admin.length > 0 && <div className="grp adv">{tt("الإدارة")}</div>}
           {admin.map((i) => (
             <NavLink key={i.to} to={i.to} className="adv" title={i.label} style={{ ["--c" as string]: i.color }}><span className="nav-ico"><Icon name={i.ico} /></span><span>{i.label}</span></NavLink>
           ))}
@@ -195,29 +217,29 @@ export default function App() {
             <b>{profile.full_name}</b>
             <small>{ROLES[profile.role]} · <span className="ltr">v{APP_VERSION}</span></small>
           </div>
-          <button className={`icon-btn ${simple ? "on" : ""}`} onClick={() => setSimple(!simple)} title={simple ? "إلغاء الوضع المبسّط" : "الوضع المبسّط: خط أكبر وأزرار أكبر"} aria-label="الوضع المبسّط" aria-pressed={simple}><Icon name="text" size="sm" /></button>
-          <button className="icon-btn" onClick={signOut} title="تسجيل الخروج" aria-label="تسجيل الخروج"><Icon name="logout" size="sm" /></button>
+          <button className={`icon-btn ${simple ? "on" : ""}`} onClick={() => setSimple(!simple)} title={simple ? tt("إلغاء الوضع المبسّط") : tt("الوضع المبسّط: خط أكبر وأزرار أكبر")} aria-label={tt("الوضع المبسّط")} aria-pressed={simple}><Icon name="text" size="sm" /></button>
+          <button className="icon-btn" onClick={signOut} title={tt("تسجيل الخروج")} aria-label={tt("تسجيل الخروج")}><Icon name="logout" size="sm" /></button>
         </div>
       </aside>
       {open && <div className="modal-bg" style={{ zIndex: 50 }} onClick={() => setOpen(false)} />}
 
       <div className="content">
         <div className="topbar">
-          <button className="icon-btn" onClick={() => setOpen(true)} aria-label="القائمة"><Icon name="menu" /></button>
+          <button className="icon-btn" onClick={() => setOpen(true)} aria-label={tt("القائمة")}><Icon name="menu" /></button>
           <div style={{ flex: 1 }}>
             <b>{current?.label ?? "Trans Speed"}</b>
-            <small>Trans Speed · نقل البضائع حلوى</small>
+            <small>{tt("Trans Speed · نقل البضائع حلوى")}</small>
           </div>
-          <button className="icon-btn" onClick={() => setQs(true)} aria-label="بحث"><Icon name="search" /></button>
+          <button className="icon-btn" onClick={() => setQs(true)} aria-label={tt("بحث")}><Icon name="search" /></button>
           <span className="avatar" style={{ width: 32, height: 32, fontSize: 13 }}>{initials}</span>
         </div>
-        {!online && <div className="offline-bar"><Icon name="wifiOff" size="sm" /> لا يوجد اتصال بالإنترنت — ما تكتبه يبقى في الصفحة ويُحفظ وحده عند عودة الاتصال.</div>}
+        {!online && <div className="offline-bar"><Icon name="wifiOff" size="sm" /> {tt("لا يوجد اتصال بالإنترنت — ما تكتبه يبقى في الصفحة ويُحفظ وحده عند عودة الاتصال.")}</div>}
         <QuickSearch open={qs} onClose={() => setQs(false)} canDeliver={has("parcels.scan") || has("manifests.edit")} />
         <main ref={mainRef}>
           <WhatsNew />
           <SectionCtx.Provider value={current ? { ico: current.ico, color: current.color } : null}>
           <Suspense fallback={<Loading />}>
-          {current && !can(current) ? <div className="alert bad">ليست لديك صلاحية لفتح هذه الصفحة.</div> : (
+          {current && !can(current) ? <div className="alert bad">{tt("ليست لديك صلاحية لفتح هذه الصفحة.")}</div> : (
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/manifests" element={<Manifests />} />
