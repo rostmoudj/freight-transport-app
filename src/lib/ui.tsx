@@ -1,6 +1,7 @@
 import { Icon } from "./icons";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { IconName } from "./icons";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const PAGE_CACHE = new Map<string, unknown>();
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -36,6 +37,28 @@ const NAV_TITLES = new Set(["الرئيسية", "القوائم", "الزبائ�
 /** icon + colour of the current section (set by the app shell, shown in every page title) */
 export const SectionCtx = createContext<{ ico: IconName; color: string } | null>(null);
 
+/** where «رجوع» goes when there is no earlier page in this tab */
+function parentOf(path: string): string {
+  const parts = path.split("/").filter(Boolean);
+  return parts.length > 1 ? "/" + parts.slice(0, -1).join("/") : "/";
+}
+const PARENT_NAMES: Record<string, string> = { "/": "الرئيسية", "/manifests": "الرحلات", "/clients": "الزبائن", "/trips": "حسابات السائقين" };
+
+/** «رجوع»: to the page you came from (with its filters), or up one level */
+export function BackButton() {
+  const nav = useNavigate();
+  const loc = useLocation();
+  if (loc.pathname === "/") return null;
+  const parent = parentOf(loc.pathname);
+  const canPop = ((window.history.state as any)?.idx ?? 0) > 0;
+  const label = canPop ? "رجوع" : `رجوع إلى ${PARENT_NAMES[parent] ?? "الصفحة السابقة"}`;
+  return (
+    <button type="button" className="back-btn no-print" onClick={() => (canPop ? nav(-1) : nav(parent))} title={label} aria-label={label}>
+      <Icon name="back" /><span>رجوع</span>
+    </button>
+  );
+}
+
 export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   const sec = useContext(SectionCtx);
   const dup = NAV_TITLES.has(title);
@@ -43,6 +66,7 @@ export function Page({ title, actions, children }: { title: string; actions?: Re
     <section className="page">
       <header className="page-head">
         <div className={`page-title ${dup ? "dup" : ""}`}>
+          <BackButton />
           {sec && <span className="page-ico" style={{ ["--c" as string]: sec.color }}><Icon name={sec.ico} /></span>}
           <h1 className={dup ? "dup" : ""}>{title}</h1>
         </div>
@@ -51,6 +75,15 @@ export function Page({ title, actions, children }: { title: string; actions?: Re
       {children}
     </section>
   );
+}
+
+/** useState that survives leaving the page and coming back (filters, searches, tabs) */
+export function useSaved<T>(key: string, initial: T): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(() => {
+    try { const r = sessionStorage.getItem("ts-f-" + key); return r === null ? initial : (JSON.parse(r) as T); } catch { return initial; }
+  });
+  const set = useCallback((x: T) => { setV(x); try { sessionStorage.setItem("ts-f-" + key, JSON.stringify(x)); } catch { /* */ } }, [key]);
+  return [v, set];
 }
 
 export function Card({ title, children, extra }: { title?: ReactNode; children: ReactNode; extra?: ReactNode }) {

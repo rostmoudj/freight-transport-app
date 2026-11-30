@@ -5,7 +5,7 @@ import { useAuth } from "../lib/auth";
 import { DEPOTS, dmy, money, monthRange, thisMonth } from "../lib/fmt";
 import { fetchAll, sb } from "../lib/supabase";
 import { StampIcon } from "../lib/stamp";
-import { Badge, Empty, ErrorBox, Loading, Page, toast, useAsync } from "../lib/ui";
+import { Badge, Empty, ErrorBox, Loading, Page, toast, useAsync, useSaved } from "../lib/ui";
 
 const STATUS: Record<string, [string, string]> = {
   open: ["قيد التحضير", "info"], loaded: ["محمَّلة", "warn"], arrived: ["وصلت", "ok"], closed: ["مغلقة", "muted"],
@@ -14,9 +14,9 @@ const STATUS: Record<string, [string, string]> = {
 export default function Manifests() {
   const nav = useNavigate();
   const { can } = useAuth();
-  const [dir, setDir] = useState<"all" | "1" | "2">("all");
-  const [month, setMonth] = useState(thisMonth());
-  const [q, setQ] = useState("");
+  const [dir, setDir] = useSaved<"all" | "1" | "2">("man-dir", "all");
+  const [month, setMonth] = useSaved("man-month", thisMonth());
+  const [q, setQ] = useSaved("man-q", "");
   /** a parcel code (from a receipt) opens its trip directly */
   async function findParcel(v: string) {
     const code = v.trim().toUpperCase();

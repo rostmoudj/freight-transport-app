@@ -5,14 +5,14 @@ import { useAuth } from "../lib/auth";
 import { dmy, money, norm, num, phone, phoneField, phoneIn } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { StampIcon } from "../lib/stamp";
-import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
+import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync, useSaved } from "../lib/ui";
 
 export default function Clients() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const { can } = useAuth();
   const accountOnly = sp.get("account") === "1";
-  const [q, setQ] = useState("");
+  const [q, setQ] = useSaved("cl-q", "");
   const [adding, setAdding] = useState(false);
 
   const { data, loading, error, reload } = useAsync(async () => {

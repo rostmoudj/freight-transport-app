@@ -96,6 +96,17 @@ export default function App() {
   const loc = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => setOpen(false), [loc.pathname]);
+  // coming back to a list puts you where you were in it
+  useEffect(() => {
+    const key = "ts-scroll-" + loc.pathname + loc.search;
+    const el = document.scrollingElement as HTMLElement | null, m = mainRef.current;
+    let y = 0; try { y = Number(sessionStorage.getItem(key) ?? 0); } catch { /* */ }
+    const t = window.setTimeout(() => { if (y) { el?.scrollTo(0, y); m?.scrollTo?.(0, y); } else { el?.scrollTo(0, 0); m?.scrollTo?.(0, 0); } }, 60);
+    return () => {
+      window.clearTimeout(t);
+      try { sessionStorage.setItem(key, String(Math.max(el?.scrollTop ?? 0, m?.scrollTop ?? 0))); } catch { /* */ }
+    };
+  }, [loc.pathname, loc.search]);
   // search everything with Ctrl+K
   const [qs, setQs] = useState(false);
   useEffect(() => {

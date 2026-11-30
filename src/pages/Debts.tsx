@@ -5,7 +5,7 @@ import { useAuth } from "../lib/auth";
 import { DEPOTS, PAY_MODES, dmy, money, norm, num, phone, today } from "../lib/fmt";
 import { fetchAll, must, sb } from "../lib/supabase";
 import { StampIcon } from "../lib/stamp";
-import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync } from "../lib/ui";
+import { Badge, Btn, Empty, ErrorBox, Field, Loading, Modal, Page, Stat, toast, useAsync, useSaved } from "../lib/ui";
 
 export default function Debts() {
   const nav = useNavigate();
@@ -15,9 +15,9 @@ export default function Debts() {
   const od = Number(settings.debt_overdue_days) || 0;
   const cutoff = od > 0 ? new Date(Date.now() - od * 86400000).toISOString().slice(0, 10) : "";
   const overdue = (d: string) => !!cutoff && !!d && d < cutoff;
-  const [q, setQ] = useState("");
-  const [mode, setMode] = useState<"all" | "unpaid" | "destination">("all");
-  const [view, setView] = useState<"lines" | "clients">("clients");
+  const [q, setQ] = useSaved("debt-q", "");
+  const [mode, setMode] = useSaved<"all" | "unpaid" | "destination">("debt-mode", "all");
+  const [view, setView] = useSaved<"lines" | "clients">("debt-view", "clients");
   const [payClient, setPayClient] = useState<any>(null);
   const [paying, setPaying] = useState<any>(null);
   const { data, loading, error, reload } = useAsync(async () =>

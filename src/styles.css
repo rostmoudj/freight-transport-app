@@ -697,3 +697,12 @@ html.simple .adv { display: none !important; }
 .stamp .ltr { white-space: nowrap; }
 .stamp-pop .stamp > span { display: block; line-height: 1.7; }
 .stamp-pop .stamp > span > .icon, .stamp-pop .stamp > span > svg { vertical-align: middle; margin-inline-end: 4px; }
+
+/* ---- v2.8.1: «رجوع» on every page ---- */
+.back-btn { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 14px; border-radius: 999px; border: 1px solid #dde3df;
+  background: #fff; color: #17323d; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; flex: none;
+  transition: background .15s, border-color .15s, transform .15s; }
+.back-btn:hover { background: #f1f6f6; border-color: #17323d; transform: translateX(2px); }
+.back-btn:focus-visible { outline: 3px solid rgba(233,162,26,.5); outline-offset: 2px; }
+.page-title { gap: 10px; }
+@media (max-width: 640px) { .back-btn { height: 36px; padding: 0 10px; } .back-btn span { display: none; } }
